@@ -355,7 +355,7 @@
               <p id="print-generated-by"></p>
             </div>
           </div>
-          <div id="print-summary-strip" class="grid grid-cols-5 gap-2 mt-3 bg-slate-100 p-2.5 rounded border text-xs"></div>
+          <div id="print-summary-strip" class="grid grid-cols-2 sm:grid-cols-6 gap-2 mt-3 bg-slate-100 p-2.5 rounded border text-xs"></div>
         </div>
 
         <!-- Add Repair / Warranty Void Form -->
@@ -390,20 +390,33 @@
             </div>
           </div>
 
-          <!-- Warranty Void Reason Box -->
-          <div id="rep-void-reason-box" class="hidden mb-4 p-3.5 rounded-lg bg-red-50 border border-red-300 space-y-2">
-            <label class="block text-xs font-bold text-red-900">🚫 Warranty අවලංගු කිරීමට හේතුව (Warranty Void Condition) *</label>
-            <select id="rep-void-reason" class="w-full sm:w-2/3 px-3 py-2 border border-red-300 rounded-lg text-sm bg-white text-red-900 font-medium">
-              <option value="Liquid / Water Damage">💧 Liquid / Water Damage (වතුර යෑම)</option>
-              <option value="Lightning / Power Surge">⚡ Lightning / Power Surge (අකුණු ගැසීම / විදුලි සැර)</option>
-              <option value="Physical / Drop Damage">🔨 Physical / Drop Damage (බිම වැටී කැඩීම / පලුදු වීම)</option>
-              <option value="Warranty Seal Broken / Tampered">🔓 Warranty Seal Broken / Tampered (සීල් කඩා වෙනත් අයෙකු අලුත්වැඩියා කිරීම)</option>
-              <option value="Wrong Power Adapter Used">🔌 Wrong Power Adapter Used (වැරදි Adapter භාවිතය)</option>
-              <option value="Insect / Pest Damage">🐜 Insect / Pest Damage (කුහුඹුවන් / කෘමි හානි)</option>
-              <option value="Other Customer Damage">⚠️ Other Customer Damage (වෙනත් පාරිභෝගික හානි)</option>
-            </select>
+          <!-- Warranty Void Reason & Free/Paid Delivery Box -->
+          <div id="rep-void-reason-box" class="hidden mb-4 p-3.5 rounded-lg bg-red-50 border border-red-300 space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-red-900 mb-1">🚫 Warranty අවලංගු කිරීමට හේතුව (Warranty Void Condition) *</label>
+              <select id="rep-void-reason" class="w-full sm:w-2/3 px-3 py-2 border border-red-300 rounded-lg text-sm bg-white text-red-900 font-medium">
+                <option value="Liquid / Water Damage">💧 Liquid / Water Damage (වතුර යෑම)</option>
+                <option value="Lightning / Power Surge">⚡ Lightning / Power Surge (අකුණු ගැසීම / විදුලි සැර)</option>
+                <option value="Physical / Drop Damage">🔨 Physical / Drop Damage (බිම වැටී කැඩීම / පලුදු වීම)</option>
+                <option value="Warranty Seal Broken / Tampered">🔓 Warranty Seal Broken / Tampered (සීල් කඩා වෙනත් අයෙකු අලුත්වැඩියා කිරීම)</option>
+                <option value="Wrong Power Adapter Used">🔌 Wrong Power Adapter Used (වැරදි Adapter භාවිතය)</option>
+                <option value="Insect / Pest Damage">🐜 Insect / Pest Damage (කුහුඹුවන් / කෘමි හානි)</option>
+                <option value="Other Customer Damage">⚠️ Other Customer Damage (වෙනත් පාරිභෝගික හානි)</option>
+              </select>
+            </div>
+
+            <div class="bg-white/90 border border-red-200 rounded-lg p-2.5">
+              <label class="inline-flex items-start gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="rep-void-free" onchange="onWarrantyChange()" class="mt-0.5 w-4 h-4 accent-emerald-600 rounded" />
+                <div>
+                  <span class="text-xs font-bold text-emerald-800 block">🎁 Void වුවද Repair කර Free ලබා දෙනවා (Void Repair — Given Free)</span>
+                  <span class="text-[11px] text-slate-600 block">තෝරා ගතහොත් Report එකේ <b>VOID (FREE)</b> ලෙස වෙනම පෙන්වන අතර Cost එක <b>Rs. 0</b> ලෙස සටහන් වේ (Parts stock එකෙන් අඩු වේ).</span>
+                </div>
+              </label>
+            </div>
+
             <div class="text-[11px] text-red-800 space-y-0.5">
-              <p>✅ <b>අලුත්වැඩියා කළ හැකි නම් (Paid Repair):</b> පහතින් අදාළ Parts තෝරා <b>+ Add Part</b> ඔබා Save කරන්න.</p>
+              <p>✅ <b>අලුත්වැඩියා කළ හැකි නම්:</b> පහතින් අදාළ Parts තෝරා <b>+ Add Part</b> ඔබා Save කරන්න.</p>
               <p>🚫 <b>අලුත්වැඩියා කළ නොහැකි නම් (BER):</b> Parts තෝරන්නේ නැතිව කෙලින්ම Save ඔබන්න.</p>
             </div>
           </div>
@@ -478,7 +491,9 @@
                 <option value="ALL">Warranty: All</option>
                 <option value="WITH_WARRANTY">With Warranty</option>
                 <option value="NO_WARRANTY">Out of Warranty (Paid)</option>
-                <option value="WARRANTY_VOID">Warranty Void Only</option>
+                <option value="WARRANTY_VOID">Warranty Void (All)</option>
+                <option value="VOID_FREE">🎁 Void — Given Free Only</option>
+                <option value="VOID_PAID">💰 Void — Paid / BER Only</option>
               </select>
             </div>
 
@@ -497,7 +512,7 @@
               <span id="active-period-badge" class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
             </div>
 
-            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
+            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
           </div>
 
           <!-- Repair Table -->
@@ -511,7 +526,7 @@
                     <th class="py-3 px-2.5">Warranty Status</th>
                     <th class="py-3 px-2.5">Replaced Parts</th>
                     <th class="py-3 px-2.5">Note / Login User</th>
-                    <th class="py-3 px-2.5 text-right">Cost</th>
+                    <th class="py-3 px-2.5 text-right">STB Cost</th>
                     <th class="py-3 px-2.5 text-center admin-only hidden no-print">Admin</th>
                   </tr>
                 </thead>
@@ -751,6 +766,18 @@
 
     document.getElementById("rep-date").valueAsDate = new Date();
     document.getElementById("issue-date").valueAsDate = new Date();
+
+    // --- STB COST HELPER (Void + Free => Rs. 0 cost) ---
+    function getRepairStbCost(r) {
+      if (r.warranty === "WARRANTY_VOID" && r.voidGivenFree) {
+        return 0;
+      }
+      return (r.parts || []).reduce((s, p) => s + ((Number(p.qty) || 0) * (Number(p.unitPrice) || 0)), 0);
+    }
+
+    function getRepairPartsRawCost(r) {
+      return (r.parts || []).reduce((s, p) => s + ((Number(p.qty) || 0) * (Number(p.unitPrice) || 0)), 0);
+    }
 
     // --- PERIOD / DATE RANGE HELPERS FOR REPORTS ---
     function formatLocalDateISO(d) {
@@ -1254,7 +1281,7 @@
       document.getElementById("stat-low-stock").textContent = `${lowCount} Items`;
 
       let repairCost = 0;
-      repairsList.forEach(r => (r.parts || []).forEach(p => repairCost += (Number(p.qty) || 0) * (Number(p.unitPrice) || 0)));
+      repairsList.forEach(r => { repairCost += getRepairStbCost(r); });
       document.getElementById("stat-repairs").textContent = `${repairsList.length} Units`;
       document.getElementById("stat-repair-cost").textContent = "Rs. " + repairCost.toLocaleString("en-US", { maximumFractionDigits: 0 });
     }
@@ -1587,18 +1614,26 @@
     window.onWarrantyChange = () => {
       const warranty = document.getElementById("rep-warranty").value;
       const voidBox = document.getElementById("rep-void-reason-box");
+      const voidFreeChk = document.getElementById("rep-void-free");
       const submitBtn = document.getElementById("btn-submit-repair");
       const isVoid = warranty === "WARRANTY_VOID";
+      const isVoidFree = isVoid && !!(voidFreeChk && voidFreeChk.checked);
 
       voidBox.classList.toggle("hidden", !isVoid);
       if (isVoid) {
-        submitBtn.classList.remove("bg-emerald-600", "hover:bg-emerald-700");
-        submitBtn.classList.add("bg-red-600", "hover:bg-red-700");
-        submitBtn.textContent = draftParts.length > 0
-          ? "🚫 Save Warranty Void (Paid Repair) & Deduct Stock"
-          : "🚫 Log Warranty Void (BER - No Parts)";
+        if (isVoidFree) {
+          submitBtn.classList.remove("bg-red-600", "hover:bg-red-700", "bg-emerald-600", "hover:bg-emerald-700");
+          submitBtn.classList.add("bg-teal-600", "hover:bg-teal-700");
+          submitBtn.textContent = "🎁 Save Void Repair (Given Free - Rs. 0)";
+        } else {
+          submitBtn.classList.remove("bg-emerald-600", "hover:bg-emerald-700", "bg-teal-600", "hover:bg-teal-700");
+          submitBtn.classList.add("bg-red-600", "hover:bg-red-700");
+          submitBtn.textContent = draftParts.length > 0
+            ? "🚫 Save Warranty Void (Paid Repair) & Deduct Stock"
+            : "🚫 Log Warranty Void (BER - No Parts)";
+        }
       } else {
-        submitBtn.classList.remove("bg-red-600", "hover:bg-red-700");
+        submitBtn.classList.remove("bg-red-600", "hover:bg-red-700", "bg-teal-600", "hover:bg-teal-700");
         submitBtn.classList.add("bg-emerald-600", "hover:bg-emerald-700");
         submitBtn.textContent = "✅ Save Repair & Deduct Stock";
       }
@@ -1711,6 +1746,7 @@
       const date = document.getElementById("rep-date").value;
       const warranty = document.getElementById("rep-warranty").value;
       const voidReason = warranty === "WARRANTY_VOID" ? document.getElementById("rep-void-reason").value : "";
+      const voidGivenFree = warranty === "WARRANTY_VOID" ? !!document.getElementById("rep-void-free")?.checked : false;
       const note = document.getElementById("rep-note").value.trim();
       const actorEmail = currentUser.email.toLowerCase();
 
@@ -1747,6 +1783,7 @@
           serialNumber: serial,
           warranty,
           voidReason,
+          voidGivenFree,
           parts: savedParts,
           deductedFrom: currentRole === "technician" ? "TECH_STOCK" : "MAIN_STOCK",
           note,
@@ -1769,14 +1806,20 @@
         document.getElementById("rep-serial").value = "";
         document.getElementById("rep-note").value = "";
         document.getElementById("rep-part-search").value = "";
+        const vfInput = document.getElementById("rep-void-free");
+        if (vfInput) vfInput.checked = false;
         populatePartDropdown();
         document.getElementById("repeat-serial-warning").classList.add("hidden");
 
         const stockMsg = currentRole === "technician" ? "ඔබගේ Technician Stock එකෙන් අඩු විය!" : "Main Stock එකෙන් අඩු විය!";
         if (warranty === "WARRANTY_VOID") {
-          alert(hadParts
-            ? `🚫 Warranty Void (Paid Repair) වාර්තාව සුරැකුණු අතර ${stockMsg}`
-            : "🚫 STB Warranty Void (BER - No Parts) වාර්තාව සාර්ථකව සුරැකුණි!");
+          if (voidGivenFree) {
+            alert(`🎁 Warranty Void (Given Free - Rs. 0) වාර්තාව සුරැකුණු අතර ${stockMsg}`);
+          } else {
+            alert(hadParts
+              ? `🚫 Warranty Void (Paid Repair) වාර්තාව සුරැකුණු අතර ${stockMsg}`
+              : "🚫 STB Warranty Void (BER - No Parts) වාර්තාව සාර්ථකව සුරැකුණි!");
+          }
         } else {
           alert(`✅ Repair වාර්තාව සුරැකුණු අතර ${stockMsg}`);
         }
@@ -1794,10 +1837,14 @@
 
       currentFilteredRepairs = repairsList.filter(r => {
         const rDate = String(r.date || "");
+        const isVoid = r.warranty === "WARRANTY_VOID";
+        const isVoidFree = isVoid && !!r.voidGivenFree;
+
         const matchQ = !q ||
           String(r.serialNumber || "").toLowerCase().includes(q) ||
           String(r.note || "").toLowerCase().includes(q) ||
           String(r.voidReason || "").toLowerCase().includes(q) ||
+          (isVoidFree && "free".includes(q)) ||
           (r.parts || []).some(p => String(p.pcbCode || "").toLowerCase().includes(q) || String(p.bomCode || "").toLowerCase().includes(q));
 
         let matchPeriod = true;
@@ -1809,19 +1856,28 @@
         }
 
         const matchTech = techFilter === "ALL" || String(r.addedBy || "").toLowerCase() === techFilter.toLowerCase();
-        const matchWarranty = warrantyFilter === "ALL" || r.warranty === warrantyFilter;
+
+        let matchWarranty = true;
+        if (warrantyFilter === "WITH_WARRANTY") matchWarranty = r.warranty === "WITH_WARRANTY";
+        else if (warrantyFilter === "NO_WARRANTY") matchWarranty = r.warranty === "NO_WARRANTY";
+        else if (warrantyFilter === "WARRANTY_VOID") matchWarranty = isVoid;
+        else if (warrantyFilter === "VOID_FREE") matchWarranty = isVoidFree;
+        else if (warrantyFilter === "VOID_PAID") matchWarranty = isVoid && !isVoidFree;
+
         return matchQ && matchPeriod && matchTech && matchWarranty;
       });
 
-      let withW = 0, noW = 0, voidW = 0, totalCost = 0;
+      let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0, totalStbCost = 0;
       const partUsageMap = {};
       currentFilteredRepairs.forEach(r => {
         if (r.warranty === "WITH_WARRANTY") withW++;
-        else if (r.warranty === "WARRANTY_VOID") voidW++;
-        else noW++;
+        else if (r.warranty === "WARRANTY_VOID") {
+          if (r.voidGivenFree) voidFreeCount++;
+          else voidOtherCount++;
+        } else noW++;
 
+        totalStbCost += getRepairStbCost(r);
         (r.parts || []).forEach(p => {
-          totalCost += (Number(p.qty) || 0) * (Number(p.unitPrice) || 0);
           partUsageMap[p.pcbCode] = (partUsageMap[p.pcbCode] || 0) + (Number(p.qty) || 0);
         });
       });
@@ -1830,8 +1886,9 @@
         <div class="bg-slate-50 p-2 rounded border"><b>Total:</b> ${currentFilteredRepairs.length}</div>
         <div class="bg-emerald-50 text-emerald-800 p-2 rounded border"><b>Warranty:</b> ${withW}</div>
         <div class="bg-amber-50 text-amber-800 p-2 rounded border"><b>Paid:</b> ${noW}</div>
-        <div class="bg-red-50 text-red-800 p-2 rounded border border-red-200"><b>Void:</b> ${voidW}</div>
-        <div class="bg-blue-50 text-blue-900 p-2 rounded border col-span-2 sm:col-span-1"><b>Cost:</b> Rs. ${totalCost.toLocaleString()}</div>`;
+        <div class="bg-teal-50 text-teal-900 p-2 rounded border border-teal-200"><b>Void (Free):</b> ${voidFreeCount}</div>
+        <div class="bg-red-50 text-red-800 p-2 rounded border border-red-200"><b>Void (Paid/BER):</b> ${voidOtherCount}</div>
+        <div class="bg-blue-50 text-blue-900 p-2 rounded border"><b>STB Cost:</b> Rs. ${totalStbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
       document.getElementById("filtered-repair-stats").innerHTML = statsHtml;
       document.getElementById("print-summary-strip").innerHTML = statsHtml;
 
@@ -1842,25 +1899,38 @@
         const partsHtml = (r.parts && r.parts.length > 0)
           ? r.parts.map(p => `<span class="inline-block bg-slate-100 border rounded px-1.5 py-0.5 text-xs mr-1 mb-0.5"><b>${p.pcbCode}</b> ×${p.qty}</span>`).join("")
           : `<span class="text-xs italic text-slate-400">No parts replaced (BER)</span>`;
-        const cost = (r.parts || []).reduce((s, p) => s + (p.qty * p.unitPrice), 0);
+
+        const stbCost = getRepairStbCost(r);
+        const rawPartsCost = getRepairPartsRawCost(r);
+        const isVoidFree = r.warranty === "WARRANTY_VOID" && !!r.voidGivenFree;
 
         let wBadge = "";
         if (r.warranty === "WITH_WARRANTY") {
           wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">WARRANTY</span>`;
         } else if (r.warranty === "WARRANTY_VOID") {
-          wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300">🚫 VOID</span>
-                    <div class="text-[10px] text-red-600 font-semibold mt-0.5">${r.voidReason || 'Damage'}</div>`;
+          if (isVoidFree) {
+            wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-900 border border-teal-300">🎁 VOID (FREE)</span>
+                      <div class="text-[10px] text-teal-800 font-semibold mt-0.5">${r.voidReason || 'Damage'} • Free</div>`;
+          } else {
+            wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300">🚫 VOID</span>
+                      <div class="text-[10px] text-red-600 font-semibold mt-0.5">${r.voidReason || 'Damage'}</div>`;
+          }
         } else {
           wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">PAID</span>`;
         }
 
-        return `<tr class="hover:bg-slate-50 ${r.warranty === 'WARRANTY_VOID' ? 'bg-red-50/30' : ''}">
+        const costCellHtml = isVoidFree
+          ? `<div class="font-bold text-teal-700 text-xs sm:text-sm">Rs. 0 (FREE)</div>
+             ${rawPartsCost > 0 ? `<div class="text-[10px] text-slate-400">Parts: Rs. ${rawPartsCost.toFixed(0)}</div>` : ""}`
+          : `<div class="font-semibold text-xs sm:text-sm">Rs. ${stbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
+
+        return `<tr class="hover:bg-slate-50 ${isVoidFree ? 'bg-teal-50/30' : (r.warranty === 'WARRANTY_VOID' ? 'bg-red-50/30' : '')}">
           <td class="py-2.5 px-2.5 text-xs font-mono whitespace-nowrap">${r.date}</td>
           <td class="py-2.5 px-2.5 font-bold font-mono text-xs sm:text-sm whitespace-nowrap">${r.serialNumber}</td>
           <td class="py-2.5 px-2.5 whitespace-nowrap">${wBadge}</td>
           <td class="py-2.5 px-2.5 max-w-[210px] whitespace-normal break-words">${partsHtml}</td>
           <td class="py-2.5 px-2.5 text-xs min-w-[140px]"><div>${r.note || '-'}</div><div class="text-[10px] font-semibold text-indigo-700">${r.addedBy || 'Legacy Record'}</div></td>
-          <td class="py-2.5 px-2.5 text-right font-semibold text-xs sm:text-sm whitespace-nowrap">Rs. ${cost.toFixed(0)}</td>
+          <td class="py-2.5 px-2.5 text-right whitespace-nowrap">${costCellHtml}</td>
           <td class="py-2.5 px-2.5 text-center whitespace-nowrap admin-only no-print ${currentRole !== 'admin' ? 'hidden' : ''}">
             <button onclick="deleteRepair('${r.docId}')" class="text-red-600 text-xs font-semibold">Del</button>
           </td></tr>`;
@@ -2008,9 +2078,11 @@
       if (currentRole === "technician") return;
       const selectedLogin = document.getElementById("repair-tech-filter").value;
       const bounds = getActivePeriodBounds();
-      const csv = ["Date,Serial,Warranty,VoidReason,Parts,LoginUser,Note", ...currentFilteredRepairs.map(r => {
+      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,STB_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
         const partsStr = (r.parts || []).map(p => `${p.pcbCode} x${p.qty}`).join("; ");
-        return `${r.date},"${r.serialNumber}",${r.warranty},"${r.voidReason || ''}","${partsStr}","${r.addedBy || ''}","${r.note || ''}"`;
+        const freeLabel = (r.warranty === "WARRANTY_VOID" && r.voidGivenFree) ? "FREE" : "";
+        const costVal = getRepairStbCost(r);
+        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${costVal},"${r.addedBy || ''}","${r.note || ''}"`;
       })].join("\n");
       const safePeriod = bounds.mode.toLowerCase();
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
