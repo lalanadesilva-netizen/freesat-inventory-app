@@ -65,7 +65,7 @@
         background: white;
       }
       .print-page-number::after {
-        content: "Page " counter(page);
+        content: "Page " counter(page) " of " counter(pages);
       }
     }
   </style>
@@ -635,7 +635,7 @@
       </section>
     </main>
 
-    <!-- Print Footer with Page Number -->
+    <!-- Print Footer with Page Number & Total Pages -->
     <div id="print-page-footer">
       <span id="print-footer-title">Freesat STB Service & Repair Report (Landscape)</span>
       <span class="print-page-number font-semibold"></span>
