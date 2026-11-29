@@ -73,10 +73,6 @@
       .print-break-avoid { page-break-inside: avoid; }
       .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
     }
-      .print-page-number::after {
-        content: "Page " counter(page) " of " counter(pages);
-      }
-    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-16 sm:pb-0">
@@ -365,7 +361,7 @@
               <p id="print-generated-by"></p>
             </div>
           </div>
-          <div id="print-summary-strip" class="grid grid-cols-6 gap-2 mt-2.5 bg-slate-100 p-2 rounded border text-xs"></div>
+          <div id="print-summary-strip" class="grid grid-cols-7 gap-1.5 mt-2.5 bg-slate-100 p-2 rounded border text-xs"></div>
         </div>
 
         <!-- Add Repair / Warranty Void Form -->
@@ -522,7 +518,7 @@
               <span id="active-period-badge" class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
             </div>
 
-            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
+            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
           </div>
 
           <!-- Repair Table -->
@@ -1877,11 +1873,15 @@
         return matchQ && matchPeriod && matchTech && matchWarranty;
       });
 
-      let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0, totalStbCost = 0;
+      let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0;
+      let warrantyFreeCost = 0, totalStbCost = 0;
       const partUsageMap = {};
       currentFilteredRepairs.forEach(r => {
-        if (r.warranty === "WITH_WARRANTY") withW++;
-        else if (r.warranty === "WARRANTY_VOID") {
+        const rawCost = getRepairPartsRawCost(r);
+        if (r.warranty === "WITH_WARRANTY") {
+          withW++;
+          warrantyFreeCost += rawCost;
+        } else if (r.warranty === "WARRANTY_VOID") {
           if (r.voidGivenFree) voidFreeCount++;
           else voidOtherCount++;
         } else noW++;
@@ -1898,6 +1898,7 @@
         <div class="bg-amber-50 text-amber-800 p-2 rounded border"><b>Paid:</b> ${noW}</div>
         <div class="bg-teal-50 text-teal-900 p-2 rounded border border-teal-200"><b>Void (Free):</b> ${voidFreeCount}</div>
         <div class="bg-red-50 text-red-800 p-2 rounded border border-red-200"><b>Void (Paid/BER):</b> ${voidOtherCount}</div>
+        <div class="bg-emerald-50/90 text-emerald-900 p-2 rounded border border-emerald-300"><b>Warranty Cost (Free):</b> Rs. ${warrantyFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-blue-50 text-blue-900 p-2 rounded border"><b>STB Cost:</b> Rs. ${totalStbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
       document.getElementById("filtered-repair-stats").innerHTML = statsHtml;
       document.getElementById("print-summary-strip").innerHTML = statsHtml;
@@ -2088,11 +2089,13 @@
       if (currentRole === "technician") return;
       const selectedLogin = document.getElementById("repair-tech-filter").value;
       const bounds = getActivePeriodBounds();
-      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,STB_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
+      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,Warranty_Free_Cost,Paid_Billable_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
         const partsStr = (r.parts || []).map(p => `${p.pcbCode} x${p.qty}`).join("; ");
         const freeLabel = (r.warranty === "WARRANTY_VOID" && r.voidGivenFree) ? "FREE" : "";
-        const costVal = getRepairStbCost(r);
-        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${costVal},"${r.addedBy || ''}","${r.note || ''}"`;
+        const rawCost = getRepairPartsRawCost(r);
+        const wFreeCost = r.warranty === "WITH_WARRANTY" ? rawCost : 0;
+        const paidCost = r.warranty === "WITH_WARRANTY" ? 0 : getRepairStbCost(r);
+        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${wFreeCost},${paidCost},"${r.addedBy || ''}","${r.note || ''}"`;
       })].join("\n");
       const safePeriod = bounds.mode.toLowerCase();
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
