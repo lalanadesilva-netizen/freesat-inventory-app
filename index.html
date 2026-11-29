@@ -157,7 +157,7 @@
             🔧 <span id="tab-repairs-label">STB Repairs & Reports</span> (<span id="count-repairs">0</span>)
           </button>
           <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn admin-only hidden px-4 py-2 rounded-lg font-medium text-slate-300 hover:bg-slate-700">
-            ⚙️ Admin & User Roles
+            ⚙️ Admin & Audit Logs
           </button>
         </div>
       </nav>
@@ -361,7 +361,7 @@
               <p id="print-generated-by"></p>
             </div>
           </div>
-          <div id="print-summary-strip" class="grid grid-cols-8 gap-1.5 mt-2.5 bg-slate-100 p-2 rounded border text-xs"></div>
+          <div id="print-summary-strip" class="grid grid-cols-4 gap-1.5 mt-2.5 bg-slate-100 p-2 rounded border text-xs"></div>
         </div>
 
         <!-- Add Repair / Warranty Void Form -->
@@ -372,9 +372,15 @@
               Deducting from: My Tech Stock
             </span>
           </div>
-          
+
           <!-- Dynamic Repeat Repair / Warranty Void Alert Banner -->
-          <div id="repeat-serial-warning" class="hidden mb-3 p-3 rounded-lg border text-xs font-semibold"></div>
+          <div id="repeat-serial-warning" class="hidden mb-3 p-3 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2">
+            <span id="repeat-serial-text" class="font-semibold"></span>
+            <button type="button" id="btn-view-serial-history" onclick="openSerialHistoryModal()"
+              class="px-2.5 py-1 bg-white/90 hover:bg-white border border-current rounded text-[11px] font-bold shrink-0">
+              📜 View History
+            </button>
+          </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
             <div>
@@ -518,7 +524,9 @@
               <span id="active-period-badge" class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
             </div>
 
-            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
+            <div id="date-range-error" class="hidden p-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
+
+            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
           </div>
 
           <!-- Repair Table -->
@@ -541,6 +549,29 @@
             </div>
           </div>
 
+          <!-- Technician / Login Workload Summary -->
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none print-break-avoid space-y-2.5">
+            <h4 class="text-xs font-bold uppercase text-slate-600">👨‍🔧 Technician / Login Workload Summary (Selected Period / Filter)</h4>
+            <div class="overflow-x-auto border rounded-lg">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase whitespace-nowrap">
+                  <tr>
+                    <th class="py-2 px-2.5">Login / Technician</th>
+                    <th class="py-2 px-2.5 text-right">Total</th>
+                    <th class="py-2 px-2.5 text-right">Warranty</th>
+                    <th class="py-2 px-2.5 text-right">Paid</th>
+                    <th class="py-2 px-2.5 text-right">Void (Free)</th>
+                    <th class="py-2 px-2.5 text-right">Void (Paid/BER)</th>
+                    <th class="py-2 px-2.5 text-right">Warranty Cost</th>
+                    <th class="py-2 px-2.5 text-right">Void Free Cost</th>
+                    <th class="py-2 px-2.5 text-right">STB Cost</th>
+                  </tr>
+                </thead>
+                <tbody id="tech-workload-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none print-break-avoid">
             <h4 class="text-xs font-bold uppercase text-slate-600 mb-2">📊 Parts Consumption Summary (Selected Period / Login / Filter)</h4>
             <div id="parts-consumption-summary" class="flex flex-wrap gap-2 text-xs"></div>
@@ -548,28 +579,41 @@
         </div>
       </section>
 
-      <!-- TAB 4: ADMIN & USER ROLES -->
+      <!-- TAB 4: ADMIN & AUDIT LOGS -->
       <section id="view-admin" class="hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-            <h2 class="text-base font-bold text-slate-900 mb-1">👥 User Roles</h2>
-            <p class="text-xs text-slate-500 mb-4">Authentication හි සෑදූ Email සඳහා Role ලබා දෙන්න.</p>
-            <div class="flex flex-wrap gap-2 mb-4">
-              <input type="email" id="role-email-input" placeholder="tech2@freesat.lk" class="flex-1 min-w-[160px] px-3 py-2 border rounded-lg text-sm" />
-              <select id="role-select-input" class="px-3 py-2 border rounded-lg text-sm bg-white">
-                <option value="technician">Technician</option>
-                <option value="viewer">Viewer</option>
-                <option value="admin">Admin</option>
-              </select>
-              <button onclick="saveUserRole()" class="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg">Save</button>
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 mb-1">👥 User Roles</h2>
+              <p class="text-xs text-slate-500 mb-4">Authentication හි සෑදූ Email සඳහා Role ලබා දෙන්න.</p>
+              <div class="flex flex-wrap gap-2 mb-4">
+                <input type="email" id="role-email-input" placeholder="tech2@freesat.lk" class="flex-1 min-w-[160px] px-3 py-2 border rounded-lg text-sm" />
+                <select id="role-select-input" class="px-3 py-2 border rounded-lg text-sm bg-white">
+                  <option value="technician">Technician</option>
+                  <option value="viewer">Viewer</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <button onclick="saveUserRole()" class="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg">Save</button>
+              </div>
+              <div class="border rounded-lg overflow-hidden">
+                <table class="w-full text-sm text-left">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b">
+                    <tr><th class="py-2 px-3">Email</th><th class="py-2 px-3">Role</th><th class="py-2 px-3 text-right">Action</th></tr>
+                  </thead>
+                  <tbody id="roles-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
             </div>
-            <div class="border rounded-lg overflow-hidden">
-              <table class="w-full text-sm text-left">
-                <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b">
-                  <tr><th class="py-2 px-3">Email</th><th class="py-2 px-3">Role</th><th class="py-2 px-3 text-right">Action</th></tr>
-                </thead>
-                <tbody id="roles-tbody" class="divide-y divide-slate-100"></tbody>
-              </table>
+
+            <!-- Audit Trail Log -->
+            <div class="pt-4 border-t space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase text-slate-700">🕵️ System Audit Trail (Deletes, Edits & Recalculations)</h3>
+                <span class="text-[11px] text-slate-400">Latest 30</span>
+              </div>
+              <div id="audit-logs-list" class="space-y-1.5 max-h-64 overflow-y-auto text-xs">
+                <p class="text-slate-400 italic">Loading audit logs...</p>
+              </div>
             </div>
           </div>
 
@@ -647,6 +691,20 @@
     </div>
   </div>
 
+  <!-- SERIAL HISTORY MODAL -->
+  <div id="serial-history-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-2xl w-full p-5 shadow-2xl max-h-[88vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">📜 STB Serial History</h3>
+          <p id="serial-history-subtitle" class="text-xs font-mono text-blue-700 mt-0.5"></p>
+        </div>
+        <button onclick="closeSerialHistoryModal()" class="px-2.5 py-1 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">✕ Close</button>
+      </div>
+      <div id="serial-history-body" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
   <!-- ADD / EDIT MODAL -->
   <div id="item-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -666,9 +724,9 @@
             <option value="Hardware & Mechanical">Hardware & Mechanical</option>
           </select>
         </div>
-        <div><label class="block font-medium mb-1">Qty</label><input type="number" id="inp-qty" class="w-full px-3 py-2 border rounded-lg" /></div>
-        <div><label class="block font-medium mb-1">Price (Rs.)</label><input type="number" step="0.01" id="inp-price" class="w-full px-3 py-2 border rounded-lg" /></div>
-        <div><label class="block font-medium mb-1">Min Stock</label><input type="number" id="inp-min" value="20" class="w-full px-3 py-2 border rounded-lg" /></div>
+        <div><label class="block font-medium mb-1">Qty</label><input type="number" min="0" id="inp-qty" class="w-full px-3 py-2 border rounded-lg" /></div>
+        <div><label class="block font-medium mb-1">Price (Rs.)</label><input type="number" min="0" step="0.01" id="inp-price" class="w-full px-3 py-2 border rounded-lg" /></div>
+        <div><label class="block font-medium mb-1">Min Stock</label><input type="number" min="0" id="inp-min" value="20" class="w-full px-3 py-2 border rounded-lg" /></div>
         <div class="flex items-center pt-5">
           <label class="inline-flex items-center gap-2"><input type="checkbox" id="inp-free" /><span>Free / Sample Stock</span></label>
         </div>
@@ -766,12 +824,46 @@
     const LAST_MANUAL_BACKUP_KEY = "freesat_last_manual_backup_v1";
 
     let currentUser = null, currentRole = "viewer";
-    let inventoryList = [], repairsList = [], techStockList = [], issueLogsList = [], usersList = [];
+    let inventoryList = [], repairsList = [], techStockList = [], issueLogsList = [], usersList = [], auditLogsList = [];
     let currentFilteredRepairs = [], draftParts = [], issueDraftParts = [];
     let initialSyncDone = { inv: false, rep: false };
 
     document.getElementById("rep-date").valueAsDate = new Date();
     document.getElementById("issue-date").valueAsDate = new Date();
+
+    // --- AUDIT LOGGER ---
+    async function recordAuditLog(action, detail) {
+      if (!currentUser) return;
+      try {
+        await setDoc(doc(collection(db, "audit_logs")), {
+          action,
+          detail,
+          by: currentUser.email.toLowerCase(),
+          role: currentRole,
+          createdAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+
+    function renderAuditLogs() {
+      const box = document.getElementById("audit-logs-list");
+      if (!box) return;
+      if (!auditLogsList.length) {
+        box.innerHTML = `<p class="text-slate-400 italic">Audit logs තවම නොමැත.</p>`;
+        return;
+      }
+      box.innerHTML = auditLogsList.slice(0, 30).map(a => {
+        const dt = a.createdAt ? new Date(a.createdAt).toLocaleString() : "";
+        return `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-800">${a.action}</span>
+            <span class="text-[10px] text-slate-400 font-mono">${dt}</span>
+          </div>
+          <div class="text-slate-600 mt-0.5">${a.detail}</div>
+          <div class="text-[10px] text-indigo-700 font-semibold mt-0.5">By: ${a.by || "-"}</div>
+        </div>`;
+      }).join("");
+    }
 
     // --- STB COST HELPER (Void + Free => Rs. 0 cost) ---
     function getRepairStbCost(r) {
@@ -902,11 +994,11 @@
           let newPrice;
           if (idx < paidItems.length - 1) {
             const rawUnit = (Number(item.price) || 0) * factor;
-            newPrice = Math.round(rawUnit * 100) / 100;
+            newPrice = Math.max(0, Math.round(rawUnit * 100) / 100);
             runningTotal += Math.round(qty * newPrice * 100) / 100;
           } else {
             const remainingTotal = Math.round((targetTotal - runningTotal) * 100) / 100;
-            newPrice = Math.round((remainingTotal / qty) * 10000) / 10000;
+            newPrice = Math.max(0, Math.round((remainingTotal / qty) * 10000) / 10000);
           }
           updates.push({ docId: item.docId, price: newPrice });
         });
@@ -919,6 +1011,11 @@
           });
           await batch.commit();
         }
+
+        await recordAuditLog(
+          "PAID STOCK RECALCULATED",
+          `Adjusted ${updates.length} paid items from Rs. ${currentPaidTotal.toFixed(2)} to Rs. ${targetTotal.toFixed(2)}.`
+        );
 
         alert(`✅ සාර්ථකයි! Paid Items ${updates.length} ක් යාවත්කාලීන කර Paid Stock වටිනාකම Rs. ${targetTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })} ලෙස සකසන ලදී.`);
       } catch (err) {
@@ -1045,10 +1142,10 @@
       if (!snap || !snap.data) return;
       const ok = confirm(`${snap.day} දින Auto-Snapshot එක (Items: ${snap.data.inventory?.length || 0}, Repairs: ${snap.data.repairs?.length || 0}) Cloud Database එකට Restore කරන්නද?`);
       if (!ok) return;
-      await applyBackupDataToFirestore(snap.data);
+      await applyBackupDataToFirestore(snap.data, `Snapshot (${snap.day})`);
     };
 
-    async function applyBackupDataToFirestore(data) {
+    async function applyBackupDataToFirestore(data, sourceLabel = "JSON Backup") {
       if (!data || !Array.isArray(data.inventory) || !Array.isArray(data.repairs)) {
         throw new Error("වලංගු Backup දත්ත නොමැත.");
       }
@@ -1084,6 +1181,11 @@
           operations.slice(i, i + CHUNK_SIZE).forEach(op => batch.set(op.ref, op.payload));
           await batch.commit();
         }
+
+        await recordAuditLog(
+          "BACKUP RESTORED",
+          `Restored from ${sourceLabel}: ${data.inventory.length} stock items, ${data.repairs.length} repairs.`
+        );
 
         alert(`✅ සාර්ථකයි! අයිතම ${data.inventory.length} ක් සහ Repair වාර්තා ${data.repairs.length} ක් Cloud Database එකට Restore විය.`);
       } finally {
@@ -1232,10 +1334,15 @@
       onSnapshot(collection(db, "repairs"), (snap) => {
         repairsList = snap.docs.map(d => ({ docId: d.id, ...d.data() })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
         document.getElementById("count-repairs").textContent = repairsList.length;
-        updateStats(); populateTechFilterDropdown(); renderRepairs();
+        updateStats(); populateTechFilterDropdown(); renderRepairs(); checkDuplicateSerial();
         initialSyncDone.rep = true;
         maybeTriggerDailyAutoSnapshot();
       }, handleSnapshotError);
+
+      onSnapshot(collection(db, "audit_logs"), (snap) => {
+        auditLogsList = snap.docs.map(d => ({ docId: d.id, ...d.data() })).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+        if (currentRole === "admin") renderAuditLogs();
+      }, () => {});
 
       onSnapshot(collection(db, "users"), (snap) => {
         usersList = snap.docs.map(d => ({ email: d.id, ...d.data() }));
@@ -1345,7 +1452,7 @@
       const docId = document.getElementById("issue-part-select").value;
       const qty = parseInt(document.getElementById("issue-part-qty").value, 10) || 1;
       const item = inventoryList.find(i => i.docId === docId);
-      if (!item || !docId) { alert("කරුණාකර වලංගු උපාංගයක් තෝරන්න."); return; }
+      if (!item || !docId || qty <= 0) { alert("කරුණාකර වලංගු උපාංගයක් සහ ප්‍රමාණයක් තෝරන්න."); return; }
 
       const existingIdx = issueDraftParts.findIndex(p => p.docId === docId);
       const alreadyQty = existingIdx >= 0 ? issueDraftParts[existingIdx].qty : 0;
@@ -1387,6 +1494,14 @@
 
       if (!techEmail) { alert("කරුණාකර Technician කෙනෙක් තෝරන්න."); return; }
       if (issueDraftParts.length === 0) { alert("කරුණාකර නිකුත් කරන උපාංග (Parts) එකතු කරන්න."); return; }
+
+      for (const p of issueDraftParts) {
+        const liveInv = inventoryList.find(i => i.docId === p.docId);
+        if (!liveInv || Number(liveInv.qty) - Number(p.qty) < 0) {
+          alert(`⚠️ Negative Stock Guard: [${p.pcbCode}] සඳහා Main Stock හි ප්‍රමාණවත් තොග නොමැත (Available: ${liveInv ? liveInv.qty : 0}).`);
+          return;
+        }
+      }
 
       const btn = document.getElementById("btn-submit-issue");
       btn.disabled = true; btn.textContent = "Issuing...";
@@ -1648,9 +1763,10 @@
     window.checkDuplicateSerial = () => {
       const serial = document.getElementById("rep-serial").value.trim();
       const warnBox = document.getElementById("repeat-serial-warning");
+      const warnText = document.getElementById("repeat-serial-text");
       if (!serial) { warnBox.classList.add("hidden"); return; }
 
-      const prev = repairsList.filter(r => String(r.serialNumber || "").trim() === serial);
+      const prev = repairsList.filter(r => String(r.serialNumber || "").trim().toLowerCase() === serial.toLowerCase());
       if (prev.length === 0) {
         warnBox.classList.add("hidden");
         return;
@@ -1658,14 +1774,56 @@
 
       const voidRecord = prev.find(r => r.warranty === "WARRANTY_VOID");
       if (voidRecord) {
-        warnBox.className = "mb-3 p-3 rounded-lg border text-xs font-bold bg-red-100 border-red-400 text-red-900";
-        warnBox.textContent = `⚠️ අවවාදයයි: මෙම STB එකේ (${serial}) Warranty අවලංගු කර ඇත (Reason: ${voidRecord.voidReason || 'Damage'} | Date: ${voidRecord.date})`;
-        warnBox.classList.remove("hidden");
+        warnBox.className = "mb-3 p-3 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 bg-red-100 border-red-400 text-red-900";
+        warnText.textContent = `⚠️ අවවාදයයි: මෙම STB එකේ (${serial}) Warranty අවලංගු කර ඇත (Reason: ${voidRecord.voidReason || 'Damage'} | Date: ${voidRecord.date})`;
       } else {
-        warnBox.className = "mb-3 p-3 rounded-lg border text-xs font-semibold bg-amber-50 border-amber-300 text-amber-800";
-        warnBox.textContent = `⚠️ මෙම Serial Number එක (${serial}) මීට පෙර ${prev.length} වතාවක් Repair කර ඇත (අවසන් දිනය: ${prev[0].date}).`;
-        warnBox.classList.remove("hidden");
+        warnBox.className = "mb-3 p-3 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 bg-amber-50 border-amber-300 text-amber-800";
+        warnText.textContent = `⚠️ මෙම Serial Number එක (${serial}) මීට පෙර ${prev.length} වතාවක් Repair කර ඇත (අවසන් දිනය: ${prev[0].date}).`;
       }
+      warnBox.classList.remove("hidden");
+    };
+
+    window.openSerialHistoryModal = (overrideSerial = "") => {
+      const serial = (overrideSerial || document.getElementById("rep-serial")?.value || "").trim();
+      if (!serial) return;
+      const matches = repairsList.filter(r => String(r.serialNumber || "").trim().toLowerCase() === serial.toLowerCase());
+      document.getElementById("serial-history-subtitle").textContent = `Serial: ${serial} • Total Records: ${matches.length}`;
+      const body = document.getElementById("serial-history-body");
+
+      if (!matches.length) {
+        body.innerHTML = `<p class="text-slate-400 italic">මෙම Serial Number එක සඳහා පෙර වාර්තා නොමැත.</p>`;
+      } else {
+        body.innerHTML = matches.map((r, idx) => {
+          const isVoidFree = r.warranty === "WARRANTY_VOID" && !!r.voidGivenFree;
+          const statusLabel = r.warranty === "WITH_WARRANTY"
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">WARRANTY</span>`
+            : r.warranty === "WARRANTY_VOID"
+              ? (isVoidFree
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-900">🎁 VOID (FREE)</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">🚫 VOID</span>`)
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">PAID</span>`;
+
+          const partsText = (r.parts && r.parts.length)
+            ? r.parts.map(p => `${p.pcbCode} ×${p.qty}`).join(", ")
+            : "No parts (BER)";
+
+          return `<div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">#${matches.length - idx} • ${r.date}</span>
+              ${statusLabel}
+            </div>
+            <div class="text-slate-700"><b>Parts:</b> ${partsText}</div>
+            ${r.voidReason ? `<div class="text-red-700"><b>Void Reason:</b> ${r.voidReason}</div>` : ""}
+            <div class="text-slate-600"><b>Note:</b> ${r.note || "-"} <span class="text-indigo-700 font-semibold">(${r.addedBy || "Legacy"})</span></div>
+          </div>`;
+        }).join("");
+      }
+
+      document.getElementById("serial-history-modal").classList.remove("hidden");
+    };
+
+    window.closeSerialHistoryModal = () => {
+      document.getElementById("serial-history-modal").classList.add("hidden");
     };
 
     function renderDraftList() {
@@ -1680,7 +1838,7 @@
     window.addPartToDraft = () => {
       const docId = document.getElementById("rep-part-select").value;
       const qty = parseInt(document.getElementById("rep-part-qty").value, 10) || 1;
-      if (!docId) { alert("කරුණාකර වලංගු උපාංගයක් තෝරන්න."); return; }
+      if (!docId || qty <= 0) { alert("කරුණාකර වලංගු උපාංගයක් සහ ප්‍රමාණයක් තෝරන්න."); return; }
 
       let item = null;
       if (currentRole === "technician") {
@@ -1767,6 +1925,22 @@
         }
       }
 
+      for (const p of draftParts) {
+        if (p.isTechStock) {
+          const liveTs = techStockList.find(x => x.docId === p.docId);
+          if (!liveTs || Number(liveTs.qty) - Number(p.qty) < 0) {
+            alert(`⚠️ Negative Stock Guard: [${p.pcbCode}] සඳහා My Tech Stock හි ප්‍රමාණවත් තොග නොමැත.`);
+            return;
+          }
+        } else {
+          const liveInv = inventoryList.find(x => x.docId === p.docId);
+          if (!liveInv || Number(liveInv.qty) - Number(p.qty) < 0) {
+            alert(`⚠️ Negative Stock Guard: [${p.pcbCode}] සඳහා Main Stock හි ප්‍රමාණවත් තොග නොමැත.`);
+            return;
+          }
+        }
+      }
+
       const btn = document.getElementById("btn-submit-repair");
       btn.disabled = true; btn.textContent = "Saving...";
       try {
@@ -1841,6 +2015,16 @@
       const techFilter = document.getElementById("repair-tech-filter").value;
       const warrantyFilter = document.getElementById("repair-warranty-filter").value;
 
+      const dateErrEl = document.getElementById("date-range-error");
+      if (dateErrEl) {
+        if (bounds.mode === "CUSTOM_RANGE" && bounds.fromDate && bounds.toDate && bounds.fromDate > bounds.toDate) {
+          dateErrEl.textContent = `⚠️ 'From' දිනය (${bounds.fromDate}) 'To' දිනයට (${bounds.toDate}) වඩා පසුව තෝරා ඇත. කරුණාකර නිවැරදි දින පරාසයක් තෝරන්න.`;
+          dateErrEl.classList.remove("hidden");
+        } else {
+          dateErrEl.classList.add("hidden");
+        }
+      }
+
       currentFilteredRepairs = repairsList.filter(r => {
         const rDate = String(r.date || "");
         const isVoid = r.warranty === "WARRANTY_VOID";
@@ -1856,6 +2040,8 @@
         let matchPeriod = true;
         if (bounds.mode === "MONTH" && bounds.month) {
           matchPeriod = rDate.startsWith(bounds.month);
+        } else if (bounds.mode === "CUSTOM_RANGE" && bounds.fromDate && bounds.toDate && bounds.fromDate > bounds.toDate) {
+          matchPeriod = false;
         } else {
           if (bounds.fromDate && rDate < bounds.fromDate) matchPeriod = false;
           if (bounds.toDate && rDate > bounds.toDate) matchPeriod = false;
@@ -1876,23 +2062,53 @@
       let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0;
       let warrantyFreeCost = 0, voidFreeCost = 0, totalStbCost = 0;
       const partUsageMap = {};
+      const techWorkloadMap = {};
+
       currentFilteredRepairs.forEach(r => {
         const rawCost = getRepairPartsRawCost(r);
+        const stbCost = getRepairStbCost(r);
+        const isVoid = r.warranty === "WARRANTY_VOID";
+        const isVoidFree = isVoid && !!r.voidGivenFree;
+        const userKey = String(r.addedBy || "Legacy Record").toLowerCase();
+
+        if (!techWorkloadMap[userKey]) {
+          techWorkloadMap[userKey] = {
+            email: r.addedBy || "Legacy Record",
+            total: 0,
+            withW: 0,
+            noW: 0,
+            voidFree: 0,
+            voidOther: 0,
+            wCost: 0,
+            vFreeCost: 0,
+            stbCost: 0
+          };
+        }
+        const tw = techWorkloadMap[userKey];
+        tw.total++;
+        tw.stbCost += stbCost;
+
         if (r.warranty === "WITH_WARRANTY") {
           withW++;
           warrantyFreeCost += rawCost;
-        } else if (r.warranty === "WARRANTY_VOID") {
-          if (r.voidGivenFree) {
+          tw.withW++;
+          tw.wCost += rawCost;
+        } else if (isVoid) {
+          if (isVoidFree) {
             voidFreeCount++;
             voidFreeCost += rawCost;
+            tw.voidFree++;
+            tw.vFreeCost += rawCost;
           } else {
             voidOtherCount++;
+            tw.voidOther++;
           }
         } else {
           noW++;
+          tw.noW++;
         }
 
-        totalStbCost += getRepairStbCost(r);
+        totalStbCost += stbCost;
         (r.parts || []).forEach(p => {
           partUsageMap[p.pcbCode] = (partUsageMap[p.pcbCode] || 0) + (Number(p.qty) || 0);
         });
@@ -1909,6 +2125,24 @@
         <div class="bg-blue-50 text-blue-900 p-2 rounded border"><b>STB Cost:</b> Rs. ${totalStbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
       document.getElementById("filtered-repair-stats").innerHTML = statsHtml;
       document.getElementById("print-summary-strip").innerHTML = statsHtml;
+
+      const workloadTbody = document.getElementById("tech-workload-tbody");
+      if (workloadTbody) {
+        const rows = Object.values(techWorkloadMap).sort((a, b) => b.total - a.total);
+        workloadTbody.innerHTML = rows.length
+          ? rows.map(w => `<tr class="hover:bg-slate-50 whitespace-nowrap">
+              <td class="py-2 px-2.5 font-semibold text-indigo-700">${w.email}</td>
+              <td class="py-2 px-2.5 text-right font-bold">${w.total}</td>
+              <td class="py-2 px-2.5 text-right text-emerald-700">${w.withW}</td>
+              <td class="py-2 px-2.5 text-right text-amber-700">${w.noW}</td>
+              <td class="py-2 px-2.5 text-right text-teal-800">${w.voidFree}</td>
+              <td class="py-2 px-2.5 text-right text-red-700">${w.voidOther}</td>
+              <td class="py-2 px-2.5 text-right">Rs. ${w.wCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+              <td class="py-2 px-2.5 text-right">Rs. ${w.vFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+              <td class="py-2 px-2.5 text-right font-bold text-blue-900">Rs. ${w.stbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+            </tr>`).join("")
+          : `<tr><td colspan="9" class="py-4 text-center text-slate-400 italic">තෝරාගත් කාලසීමාව සඳහා දත්ත නොමැත.</td></tr>`;
+      }
 
       document.getElementById("parts-consumption-summary").innerHTML = Object.entries(partUsageMap).sort((a, b) => b[1] - a[1])
         .map(([code, qty]) => `<span class="bg-slate-100 border px-2.5 py-1 rounded-full"><b>${code}:</b> ${qty}</span>`).join("");
@@ -1942,9 +2176,12 @@
              ${rawPartsCost > 0 ? `<div class="text-[10px] text-slate-400">Parts: Rs. ${rawPartsCost.toFixed(0)}</div>` : ""}`
           : `<div class="font-semibold text-xs sm:text-sm">Rs. ${stbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
 
+        const safeSerial = encodeURIComponent(String(r.serialNumber || ""));
         return `<tr class="hover:bg-slate-50 ${isVoidFree ? 'bg-teal-50/30' : (r.warranty === 'WARRANTY_VOID' ? 'bg-red-50/30' : '')}">
           <td class="py-2.5 px-2.5 text-xs font-mono whitespace-nowrap">${r.date}</td>
-          <td class="py-2.5 px-2.5 font-bold font-mono text-xs sm:text-sm whitespace-nowrap">${r.serialNumber}</td>
+          <td class="py-2.5 px-2.5 font-bold font-mono text-xs sm:text-sm whitespace-nowrap">
+            <button type="button" onclick="openSerialHistoryModal(decodeURIComponent('${safeSerial}'))" class="text-blue-700 hover:underline text-left font-mono font-bold">${r.serialNumber}</button>
+          </td>
           <td class="py-2.5 px-2.5 whitespace-nowrap">${wBadge}</td>
           <td class="py-2.5 px-2.5 max-w-[260px] whitespace-normal break-words">${partsHtml}</td>
           <td class="py-2.5 px-2.5 text-xs min-w-[160px]"><div>${r.note || '-'}</div><div class="text-[10px] font-semibold text-indigo-700">${r.addedBy || 'Legacy Record'}</div></td>
@@ -1961,8 +2198,9 @@
       if (!rep) return;
 
       const hasParts = Array.isArray(rep.parts) && rep.parts.length > 0;
+      const partsSummary = hasParts ? rep.parts.map(p => `${p.pcbCode}×${p.qty}`).join(", ") : "None (BER)";
       const msg = hasParts
-        ? `Serial: ${rep.serialNumber} Repair වාර්තාව Delete කර, භාවිතා කළ Parts (${rep.parts.map(p => `${p.pcbCode}×${p.qty}`).join(", ")}) නැවත Stock එකට Restore කරන්නද?`
+        ? `Serial: ${rep.serialNumber} Repair වාර්තාව Delete කර, භාවිතා කළ Parts (${partsSummary}) නැවත Stock එකට Restore කරන්නද?`
         : `Serial: ${rep.serialNumber} වාර්තාව Delete කරන්නද?`;
 
       if (!confirm(msg)) return;
@@ -2006,6 +2244,11 @@
         }
 
         await batch.commit();
+        await recordAuditLog(
+          "REPAIR DELETED & STOCK RESTORED",
+          `Serial: ${rep.serialNumber} (${rep.date}, ${rep.warranty}) | Restored parts: ${partsSummary}`
+        );
+
         alert(hasParts
           ? "✅ Repair වාර්තාව මකා දැමූ අතර අදාළ Parts නැවත Stock එකට Restore විය!"
           : "✅ වාර්තාව සාර්ථකව මකා දමන ලදී.");
@@ -2039,6 +2282,7 @@
       });
       if (tab === "admin" && currentRole === "admin") {
         renderAutoSnapshotsList();
+        renderAuditLogs();
       }
     };
 
@@ -2057,25 +2301,60 @@
     window.saveItem = async () => {
       if (currentRole !== "admin") return;
       const docId = document.getElementById("edit-item-id").value;
+      const qtyVal = Math.max(0, Number(document.getElementById("inp-qty").value) || 0);
+      const priceVal = Math.max(0, Number(document.getElementById("inp-price").value) || 0);
+      const minVal = Math.max(0, Number(document.getElementById("inp-min").value) || 0);
+
+      const oldItem = docId ? inventoryList.find(i => i.docId === docId) : null;
       const payload = {
-        id: Number(document.getElementById("inp-id").value), pcbCode: document.getElementById("inp-pcb").value.trim(),
-        name: document.getElementById("inp-name").value.trim(), bomCode: document.getElementById("inp-bom").value.trim(),
-        category: document.getElementById("inp-cat").value, qty: Number(document.getElementById("inp-qty").value),
-        price: Number(document.getElementById("inp-price").value), minStock: Number(document.getElementById("inp-min").value),
+        id: Number(document.getElementById("inp-id").value),
+        pcbCode: document.getElementById("inp-pcb").value.trim(),
+        name: document.getElementById("inp-name").value.trim(),
+        bomCode: document.getElementById("inp-bom").value.trim(),
+        category: document.getElementById("inp-cat").value,
+        qty: qtyVal,
+        price: priceVal,
+        minStock: minVal,
         isFree: document.getElementById("inp-free").checked
       };
       await setDoc(docId ? doc(db, "inventory", docId) : doc(db, "inventory", `item_${payload.id}`), payload, { merge: true });
+
+      if (oldItem) {
+        await recordAuditLog(
+          "STOCK ITEM UPDATED",
+          `[${payload.pcbCode}] ${payload.name} | Qty: ${oldItem.qty} -> ${qtyVal} | Price: Rs.${oldItem.price} -> Rs.${priceVal}`
+        );
+      } else {
+        await recordAuditLog(
+          "STOCK ITEM ADDED",
+          `[${payload.pcbCode}] ${payload.name} | Qty: ${qtyVal} | Price: Rs.${priceVal}`
+        );
+      }
+
       closeItemModal();
     };
-    window.deleteItem = async (docId) => { if (currentRole === "admin" && confirm("Delete?")) await deleteDoc(doc(db, "inventory", docId)); };
+    window.deleteItem = async (docId) => {
+      if (currentRole !== "admin") return;
+      const item = inventoryList.find(i => i.docId === docId);
+      if (!confirm("Delete?")) return;
+      await deleteDoc(doc(db, "inventory", docId));
+      await recordAuditLog("STOCK ITEM DELETED", `[${item?.pcbCode || docId}] ${item?.name || ""} (Qty: ${item?.qty ?? "?"})`);
+    };
     window.saveUserRole = async () => {
       const email = document.getElementById("role-email-input").value.trim().toLowerCase();
       if (currentRole === "admin" && email) {
-        await setDoc(doc(db, "users", email), { role: document.getElementById("role-select-input").value });
+        const roleVal = document.getElementById("role-select-input").value;
+        await setDoc(doc(db, "users", email), { role: roleVal });
+        await recordAuditLog("USER ROLE SET", `${email} -> ${roleVal}`);
         document.getElementById("role-email-input").value = "";
       }
     };
-    window.deleteUserRole = async (email) => { if (currentRole === "admin") await deleteDoc(doc(db, "users", email)); };
+    window.deleteUserRole = async (email) => {
+      if (currentRole === "admin") {
+        await deleteDoc(doc(db, "users", email));
+        await recordAuditLog("USER ROLE REMOVED", email);
+      }
+    };
     window.toggleSeedLock = () => { document.getElementById("btn-seed").disabled = !document.getElementById("unlock-seed-chk").checked; };
     window.seedInitialData = async () => {
       if (currentRole !== "admin" || !confirm("Reset all 50 items to initial stock?")) return;
@@ -2083,6 +2362,7 @@
       INITIAL_DATA.inventory.forEach(item => batch.set(doc(db, "inventory", `item_${item.id}`), item));
       INITIAL_DATA.repairs.forEach(rep => batch.set(doc(db, "repairs", `rep_${rep.id}`), rep));
       await batch.commit();
+      await recordAuditLog("FACTORY SEED RESET", "Reset inventory and sample repairs to initial seed data.");
       document.getElementById("unlock-seed-chk").checked = false;
       toggleSeedLock();
       alert("✅ Database Reset සාර්ථකයි!");
@@ -2147,7 +2427,7 @@
           return;
         }
 
-        await applyBackupDataToFirestore(data);
+        await applyBackupDataToFirestore(data, file.name);
       } catch (err) {
         alert("❌ Restore කිරීමේදී දෝෂයක් ඇති විය: " + err.message);
       } finally {
