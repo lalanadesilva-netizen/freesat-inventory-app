@@ -25,6 +25,7 @@
   </script>
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     .badge-free { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
@@ -72,6 +73,7 @@
       tr { page-break-inside: avoid; page-break-after: auto; }
       .print-break-avoid { page-break-inside: avoid; }
       .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      .chart-canvas-wrap { height: 190px !important; }
     }
   </style>
 </head>
@@ -529,6 +531,39 @@
             <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
           </div>
 
+          <!-- Graphical Charts Section -->
+          <div id="report-charts-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 print-break-avoid">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
+              <div class="mb-2">
+                <h4 class="text-xs font-bold uppercase text-slate-700">🍩 Repair Status Breakdown</h4>
+                <p class="text-[11px] text-slate-400">Warranty vs Paid vs Void (Free / Paid)</p>
+              </div>
+              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
+                <canvas id="chart-status-breakdown"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
+              <div class="mb-2">
+                <h4 class="text-xs font-bold uppercase text-slate-700">📊 Cost Comparison (Rs.)</h4>
+                <p class="text-[11px] text-slate-400">Warranty, Paid, Void & Billable totals</p>
+              </div>
+              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
+                <canvas id="chart-cost-comparison"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
+              <div class="mb-2">
+                <h4 class="text-xs font-bold uppercase text-slate-700">🔧 Top Consumed Parts</h4>
+                <p class="text-[11px] text-slate-400">Most used PCB / BOM codes in selection</p>
+              </div>
+              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
+                <canvas id="chart-top-parts"></canvas>
+              </div>
+            </div>
+          </div>
+
           <!-- Repair Table -->
           <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print-shadow-none">
             <div class="overflow-x-auto">
@@ -830,11 +865,113 @@
     let inventoryList = [], repairsList = [], techStockList = [], issueLogsList = [], usersList = [], auditLogsList = [];
     let currentFilteredRepairs = [], draftParts = [], issueDraftParts = [];
     let initialSyncDone = { inv: false, rep: false };
+    let chartInstances = { status: null, cost: null, parts: null };
 
     const nowInit = new Date();
     document.getElementById("rep-date").value = formatLocalDateISO(nowInit);
     document.getElementById("issue-date").value = formatLocalDateISO(nowInit);
     document.getElementById("repair-month-filter").value = formatLocalDateISO(nowInit).slice(0, 7);
+
+    // --- REPORT CHARTS RENDERER ---
+    function renderReportCharts(statusCounts, costMetrics, sortedParts) {
+      if (typeof Chart === "undefined") return;
+
+      const statusCtx = document.getElementById("chart-status-breakdown")?.getContext("2d");
+      if (statusCtx) {
+        if (chartInstances.status) chartInstances.status.destroy();
+        chartInstances.status = new Chart(statusCtx, {
+          type: "doughnut",
+          data: {
+            labels: ["Warranty", "Out of Warranty (Paid)", "Void (Free)", "Void (Paid/BER)"],
+            datasets: [{
+              data: [
+                statusCounts.withW,
+                statusCounts.noW,
+                statusCounts.voidFree,
+                statusCounts.voidOther
+              ],
+              backgroundColor: ["#10b981", "#f59e0b", "#14b8a6", "#ef4444"],
+              borderWidth: 2,
+              borderColor: "#ffffff"
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+              legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      const costCtx = document.getElementById("chart-cost-comparison")?.getContext("2d");
+      if (costCtx) {
+        if (chartInstances.cost) chartInstances.cost.destroy();
+        chartInstances.cost = new Chart(costCtx, {
+          type: "bar",
+          data: {
+            labels: ["Warranty", "Out of Warr.", "Void Repair", "Void Free", "Billable"],
+            datasets: [{
+              label: "Cost (Rs.)",
+              data: [
+                Math.round(costMetrics.warrantyRepairCost * 100) / 100,
+                Math.round(costMetrics.outOfWarrantyCost * 100) / 100,
+                Math.round(costMetrics.voidRepairTotal * 100) / 100,
+                Math.round(costMetrics.voidFreeCost * 100) / 100,
+                Math.round(costMetrics.billableTotal * 100) / 100
+              ],
+              backgroundColor: ["#10b981", "#f59e0b", "#f43f5e", "#14b8a6", "#2563eb"],
+              borderRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              x: { ticks: { font: { size: 9 } } },
+              y: { beginAtZero: true, ticks: { font: { size: 9 } } }
+            }
+          }
+        });
+      }
+
+      const partsCtx = document.getElementById("chart-top-parts")?.getContext("2d");
+      if (partsCtx) {
+        if (chartInstances.parts) chartInstances.parts.destroy();
+        const top8 = sortedParts.slice(0, 8);
+        chartInstances.parts = new Chart(partsCtx, {
+          type: "bar",
+          data: {
+            labels: top8.length ? top8.map(p => p.pcbCode) : ["No Data"],
+            datasets: [{
+              label: "Qty Used",
+              data: top8.length ? top8.map(p => p.qty) : [0],
+              backgroundColor: "#6366f1",
+              borderRadius: 5
+            }]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              x: { beginAtZero: true, ticks: { precision: 0, font: { size: 9 } } },
+              y: { ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      }
+    }
 
     // --- AUDIT LOGGER ---
     async function recordAuditLog(action, detail) {
@@ -2164,6 +2301,13 @@
       document.getElementById("filtered-repair-stats").innerHTML = statsHtml;
       document.getElementById("print-summary-strip").innerHTML = statsHtml;
 
+      const sortedParts = Object.values(partUsageMap).sort((a, b) => b.qty - a.qty);
+      renderReportCharts(
+        { withW, noW, voidFree: voidFreeCount, voidOther: voidOtherCount },
+        { warrantyRepairCost, outOfWarrantyCost, voidRepairTotal, voidFreeCost, billableTotal },
+        sortedParts
+      );
+
       const workloadTbody = document.getElementById("tech-workload-tbody");
       if (workloadTbody) {
         const rows = Object.values(techWorkloadMap).sort((a, b) => b.total - a.total);
@@ -2185,7 +2329,7 @@
           : `<tr><td colspan="12" class="py-4 text-center text-slate-400 italic">තෝරාගත් කාලසීමාව සඳහා දත්ත නොමැත.</td></tr>`;
       }
 
-      document.getElementById("parts-consumption-summary").innerHTML = Object.values(partUsageMap).sort((a, b) => b.qty - a.qty)
+      document.getElementById("parts-consumption-summary").innerHTML = sortedParts
         .map(p => `<span class="bg-slate-100 border px-2.5 py-1 rounded-full"><b>${p.pcbCode}</b>${p.bomCode ? ` <span class="text-slate-500 font-mono text-[11px]">(${p.bomCode})</span>` : ""}: <b>${p.qty}</b></span>`).join("");
 
       document.getElementById("repairs-tbody").innerHTML = currentFilteredRepairs.map(r => {
@@ -2321,6 +2465,9 @@
         const mBtn = document.getElementById(`mob-tab-${t}`);
         if (mBtn) { mBtn.classList.toggle("text-blue-400", t === tab); mBtn.classList.toggle("font-bold", t === tab); mBtn.classList.toggle("text-slate-400", t !== tab); }
       });
+      if (tab === "repairs" && currentRole !== "technician") {
+        renderRepairs();
+      }
       if (tab === "admin" && currentRole === "admin") {
         renderAutoSnapshotsList();
         renderAuditLogs();
