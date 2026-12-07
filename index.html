@@ -73,7 +73,7 @@
       tr { page-break-inside: avoid; page-break-after: auto; }
       .print-break-avoid { page-break-inside: avoid; }
       .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
-      .chart-canvas-wrap { height: 190px !important; }
+      .chart-canvas-wrap { height: 210px !important; }
     }
   </style>
 </head>
@@ -531,39 +531,6 @@
             <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
           </div>
 
-          <!-- Graphical Charts Section -->
-          <div id="report-charts-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 print-break-avoid">
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
-              <div class="mb-2">
-                <h4 class="text-xs font-bold uppercase text-slate-700">🍩 Repair Status Breakdown</h4>
-                <p class="text-[11px] text-slate-400">Warranty vs Paid vs Void (Free / Paid)</p>
-              </div>
-              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
-                <canvas id="chart-status-breakdown"></canvas>
-              </div>
-            </div>
-
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
-              <div class="mb-2">
-                <h4 class="text-xs font-bold uppercase text-slate-700">📊 Cost Comparison (Rs.)</h4>
-                <p class="text-[11px] text-slate-400">Warranty, Paid, Void & Billable totals</p>
-              </div>
-              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
-                <canvas id="chart-cost-comparison"></canvas>
-              </div>
-            </div>
-
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
-              <div class="mb-2">
-                <h4 class="text-xs font-bold uppercase text-slate-700">🔧 Top Consumed Parts</h4>
-                <p class="text-[11px] text-slate-400">Most used PCB / BOM codes in selection</p>
-              </div>
-              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
-                <canvas id="chart-top-parts"></canvas>
-              </div>
-            </div>
-          </div>
-
           <!-- Repair Table -->
           <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print-shadow-none">
             <div class="overflow-x-auto">
@@ -613,6 +580,39 @@
           <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none print-break-avoid">
             <h4 class="text-xs font-bold uppercase text-slate-600 mb-2">📊 Parts Consumption Summary (Selected Period / Login / Filter)</h4>
             <div id="parts-consumption-summary" class="flex flex-wrap gap-2 text-xs"></div>
+          </div>
+
+          <!-- Graphical Charts Section (Placed at the end of the report for clean PDF flow) -->
+          <div id="report-charts-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 print-break-avoid">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
+              <div class="mb-2">
+                <h4 class="text-xs font-bold uppercase text-slate-700">🍩 Repair Status Breakdown</h4>
+                <p class="text-[11px] text-slate-400">Warranty vs Paid vs Void (Free / Paid)</p>
+              </div>
+              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
+                <canvas id="chart-status-breakdown"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
+              <div class="mb-2">
+                <h4 class="text-xs font-bold uppercase text-slate-700">📊 Cost Comparison (Rs.)</h4>
+                <p class="text-[11px] text-slate-400">Warranty, Paid, Void & Billable totals</p>
+              </div>
+              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
+                <canvas id="chart-cost-comparison"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 print-shadow-none flex flex-col">
+              <div class="mb-2">
+                <h4 class="text-xs font-bold uppercase text-slate-700">🔧 Top Consumed Parts</h4>
+                <p class="text-[11px] text-slate-400">Most used PCB / BOM codes in selection</p>
+              </div>
+              <div class="relative flex-1 min-h-[210px] chart-canvas-wrap">
+                <canvas id="chart-top-parts"></canvas>
+              </div>
+            </div>
           </div>
         </div>
       </section>
