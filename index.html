@@ -361,7 +361,7 @@
               <p id="print-generated-by"></p>
             </div>
           </div>
-          <div id="print-summary-strip" class="grid grid-cols-4 gap-1.5 mt-2.5 bg-slate-100 p-2 rounded border text-xs"></div>
+          <div id="print-summary-strip" class="grid grid-cols-3 gap-1.5 mt-2.5 bg-slate-100 p-2 rounded border text-xs"></div>
         </div>
 
         <!-- Add Repair / Warranty Void Form -->
@@ -526,7 +526,7 @@
 
             <div id="date-range-error" class="hidden p-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
 
-            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
+            <div id="filtered-repair-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2 pt-2 border-t border-slate-100 text-xs"></div>
           </div>
 
           <!-- Repair Table -->
@@ -563,6 +563,7 @@
                     <th class="py-2 px-2.5 text-right">Void (Free)</th>
                     <th class="py-2 px-2.5 text-right">Void (Paid/BER)</th>
                     <th class="py-2 px-2.5 text-right">Warranty Cost</th>
+                    <th class="py-2 px-2.5 text-right">Void Repair Total</th>
                     <th class="py-2 px-2.5 text-right">Void Free Cost</th>
                     <th class="py-2 px-2.5 text-right">STB Cost</th>
                   </tr>
@@ -2060,7 +2061,7 @@
       });
 
       let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0;
-      let warrantyFreeCost = 0, voidFreeCost = 0, totalStbCost = 0;
+      let warrantyRepairCost = 0, voidRepairTotal = 0, voidFreeCost = 0, totalStbCost = 0;
       const partUsageMap = {};
       const techWorkloadMap = {};
 
@@ -2080,6 +2081,7 @@
             voidFree: 0,
             voidOther: 0,
             wCost: 0,
+            vRepairTotal: 0,
             vFreeCost: 0,
             stbCost: 0
           };
@@ -2090,7 +2092,7 @@
 
         if (r.warranty === "WITH_WARRANTY") {
           withW++;
-          warrantyFreeCost += rawCost;
+          warrantyRepairCost += rawCost;
           tw.withW++;
           tw.wCost += rawCost;
         } else if (isVoid) {
@@ -2101,7 +2103,9 @@
             tw.vFreeCost += rawCost;
           } else {
             voidOtherCount++;
+            voidRepairTotal += rawCost;
             tw.voidOther++;
+            tw.vRepairTotal += rawCost;
           }
         } else {
           noW++;
@@ -2120,7 +2124,8 @@
         <div class="bg-amber-50 text-amber-800 p-2 rounded border"><b>Paid:</b> ${noW}</div>
         <div class="bg-teal-50 text-teal-900 p-2 rounded border border-teal-200"><b>Void (Free):</b> ${voidFreeCount}</div>
         <div class="bg-red-50 text-red-800 p-2 rounded border border-red-200"><b>Void (Paid/BER):</b> ${voidOtherCount}</div>
-        <div class="bg-emerald-50/90 text-emerald-900 p-2 rounded border border-emerald-300"><b>Warranty Cost (Free):</b> Rs. ${warrantyFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+        <div class="bg-emerald-50/90 text-emerald-900 p-2 rounded border border-emerald-300"><b>Warranty Repair Cost:</b> Rs. ${warrantyRepairCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+        <div class="bg-rose-50/90 text-rose-950 p-2 rounded border border-rose-300"><b>Void Repair Total:</b> Rs. ${voidRepairTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-teal-50/90 text-teal-950 p-2 rounded border border-teal-300"><b>Void (Free) Cost:</b> Rs. ${voidFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-blue-50 text-blue-900 p-2 rounded border"><b>STB Cost:</b> Rs. ${totalStbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
       document.getElementById("filtered-repair-stats").innerHTML = statsHtml;
@@ -2137,11 +2142,12 @@
               <td class="py-2 px-2.5 text-right text-amber-700">${w.noW}</td>
               <td class="py-2 px-2.5 text-right text-teal-800">${w.voidFree}</td>
               <td class="py-2 px-2.5 text-right text-red-700">${w.voidOther}</td>
-              <td class="py-2 px-2.5 text-right">Rs. ${w.wCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
-              <td class="py-2 px-2.5 text-right">Rs. ${w.vFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+              <td class="py-2 px-2.5 text-right text-emerald-900 font-semibold">Rs. ${w.wCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+              <td class="py-2 px-2.5 text-right text-rose-900 font-semibold">Rs. ${w.vRepairTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+              <td class="py-2 px-2.5 text-right text-teal-900">Rs. ${w.vFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
               <td class="py-2 px-2.5 text-right font-bold text-blue-900">Rs. ${w.stbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
             </tr>`).join("")
-          : `<tr><td colspan="9" class="py-4 text-center text-slate-400 italic">තෝරාගත් කාලසීමාව සඳහා දත්ත නොමැත.</td></tr>`;
+          : `<tr><td colspan="10" class="py-4 text-center text-slate-400 italic">තෝරාගත් කාලසීමාව සඳහා දත්ත නොමැත.</td></tr>`;
       }
 
       document.getElementById("parts-consumption-summary").innerHTML = Object.entries(partUsageMap).sort((a, b) => b[1] - a[1])
@@ -2376,15 +2382,17 @@
       if (currentRole === "technician") return;
       const selectedLogin = document.getElementById("repair-tech-filter").value;
       const bounds = getActivePeriodBounds();
-      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,Warranty_Free_Cost,Void_Free_Parts_Cost,Paid_Billable_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
+      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,Warranty_Repair_Cost,Void_Paid_Repair_Total,Void_Free_Parts_Cost,Paid_Billable_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
         const partsStr = (r.parts || []).map(p => `${p.pcbCode} x${p.qty}`).join("; ");
-        const isVoidFree = r.warranty === "WARRANTY_VOID" && !!r.voidGivenFree;
+        const isVoid = r.warranty === "WARRANTY_VOID";
+        const isVoidFree = isVoid && !!r.voidGivenFree;
         const freeLabel = isVoidFree ? "FREE" : "";
         const rawCost = getRepairPartsRawCost(r);
-        const wFreeCost = r.warranty === "WITH_WARRANTY" ? rawCost : 0;
+        const wRepairCost = r.warranty === "WITH_WARRANTY" ? rawCost : 0;
+        const vPaidRepairTotal = (isVoid && !isVoidFree) ? rawCost : 0;
         const vFreeCost = isVoidFree ? rawCost : 0;
         const paidCost = (r.warranty === "WITH_WARRANTY" || isVoidFree) ? 0 : getRepairStbCost(r);
-        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${wFreeCost},${vFreeCost},${paidCost},"${r.addedBy || ''}","${r.note || ''}"`;
+        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${wRepairCost},${vPaidRepairTotal},${vFreeCost},${paidCost},"${r.addedBy || ''}","${r.note || ''}"`;
       })].join("\n");
       const safePeriod = bounds.mode.toLowerCase();
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
