@@ -540,7 +540,7 @@
                     <th class="py-3 px-2.5">Warranty Status</th>
                     <th class="py-3 px-2.5">Replaced Parts</th>
                     <th class="py-3 px-2.5">Note / Login User</th>
-                    <th class="py-3 px-2.5 text-right min-w-[125px]">STB Cost</th>
+                    <th class="py-3 px-2.5 text-right min-w-[135px]">STB Cost</th>
                     <th class="py-3 px-2.5 text-center admin-only hidden no-print">Admin</th>
                   </tr>
                 </thead>
@@ -563,6 +563,7 @@
                     <th class="py-2 px-2.5 text-right">Void (Free)</th>
                     <th class="py-2 px-2.5 text-right">Void (Paid/BER)</th>
                     <th class="py-2 px-2.5 text-right">Warranty Cost</th>
+                    <th class="py-2 px-2.5 text-right">Out of Warranty Cost</th>
                     <th class="py-2 px-2.5 text-right">Void Repair Total</th>
                     <th class="py-2 px-2.5 text-right">Void Free Cost (Parts)</th>
                     <th class="py-2 px-2.5 text-right">Billable / Paid Total</th>
@@ -830,8 +831,10 @@
     let currentFilteredRepairs = [], draftParts = [], issueDraftParts = [];
     let initialSyncDone = { inv: false, rep: false };
 
-    document.getElementById("rep-date").valueAsDate = new Date();
-    document.getElementById("issue-date").valueAsDate = new Date();
+    const nowInit = new Date();
+    document.getElementById("rep-date").value = formatLocalDateISO(nowInit);
+    document.getElementById("issue-date").value = formatLocalDateISO(nowInit);
+    document.getElementById("repair-month-filter").value = formatLocalDateISO(nowInit).slice(0, 7);
 
     // --- AUDIT LOGGER ---
     async function recordAuditLog(action, detail) {
@@ -948,10 +951,15 @@
       const customRow = document.getElementById("repair-custom-period-row");
       const monthWrap = document.getElementById("month-picker-wrap");
       const rangeWrap = document.getElementById("date-range-wrap");
+      const monthInput = document.getElementById("repair-month-filter");
 
       const showMonth = mode === "MONTH";
       const showRange = mode === "CUSTOM_RANGE";
       const showBadge = mode === "LAST_6_MONTHS" || mode === "YTD";
+
+      if (showMonth && monthInput && !monthInput.value) {
+        monthInput.value = formatLocalDateISO(new Date()).slice(0, 7);
+      }
 
       monthWrap.classList.toggle("hidden", !showMonth);
       rangeWrap.classList.toggle("hidden", !showRange);
@@ -1617,8 +1625,9 @@
 
       tbody.innerHTML = list.sort((a, b) => String(a.pcbCode).localeCompare(String(b.pcbCode))).map(t => {
         const invMatch = inventoryList.find(i => i.docId === t.invDocId);
+        const liveUnitPrice = invMatch !== undefined ? Number(invMatch.price) || 0 : Number(t.unitPrice) || 0;
         const enriched = { ...t, bomCode: t.bomCode || invMatch?.bomCode || "", category: t.category || invMatch?.category || "" };
-        const val = (Number(t.qty) * Number(t.unitPrice || 0)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+        const val = (Number(t.qty) * liveUnitPrice).toLocaleString("en-US", { maximumFractionDigits: 2 });
         return `<tr class="hover:bg-slate-50">
           <td class="py-2.5 px-2.5 text-xs font-medium text-indigo-700 whitespace-nowrap">${t.techEmail}</td>
           <td class="py-2.5 px-2.5 font-bold text-blue-700 text-xs max-w-[180px] sm:max-w-[230px] whitespace-normal break-words leading-snug">${t.pcbCode}</td>
@@ -1671,6 +1680,7 @@
             .filter(t => String(t.techEmail || "").toLowerCase() === currentUser.email.toLowerCase() && Number(t.qty) > 0)
             .map(t => {
               const invMatch = inventoryList.find(i => i.docId === t.invDocId);
+              const syncedPrice = invMatch !== undefined ? Number(invMatch.price) || 0 : Number(t.unitPrice) || 0;
               return {
                 docId: t.docId,
                 invDocId: t.invDocId,
@@ -1680,7 +1690,7 @@
                 category: t.category || invMatch?.category || "",
                 name: t.itemName,
                 qty: Number(t.qty),
-                price: Number(t.unitPrice) || 0,
+                price: syncedPrice,
                 isTechStock: true
               };
             })
@@ -1854,6 +1864,7 @@
       if (currentRole === "technician") {
         const t = techStockList.find(x => x.docId === docId);
         const invMatch = t ? inventoryList.find(i => i.docId === t.invDocId) : null;
+        const syncedPrice = invMatch !== undefined ? Number(invMatch.price) || 0 : Number(t?.unitPrice) || 0;
         if (t) item = {
           docId: t.docId,
           invDocId: t.invDocId,
@@ -1863,7 +1874,7 @@
           category: t.category || invMatch?.category || "",
           name: t.itemName,
           qty: Number(t.qty),
-          price: Number(t.unitPrice) || 0,
+          price: syncedPrice,
           isTechStock: true
         };
       } else {
@@ -1996,6 +2007,7 @@
         document.getElementById("rep-serial").value = "";
         document.getElementById("rep-note").value = "";
         document.getElementById("rep-part-search").value = "";
+        document.getElementById("rep-warranty").value = "WITH_WARRANTY";
         const vfInput = document.getElementById("rep-void-free");
         if (vfInput) vfInput.checked = false;
         populatePartDropdown();
@@ -2070,7 +2082,7 @@
       });
 
       let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0;
-      let warrantyRepairCost = 0, voidRepairTotal = 0, voidFreeCost = 0, billableTotal = 0, totalPartsCost = 0;
+      let warrantyRepairCost = 0, outOfWarrantyCost = 0, voidRepairTotal = 0, voidFreeCost = 0, billableTotal = 0, totalPartsCost = 0;
       const partUsageMap = {};
       const techWorkloadMap = {};
 
@@ -2090,6 +2102,7 @@
             voidFree: 0,
             voidOther: 0,
             wCost: 0,
+            oowCost: 0,
             vRepairTotal: 0,
             vFreeCost: 0,
             billableCost: 0,
@@ -2120,23 +2133,30 @@
           }
         } else {
           noW++;
+          outOfWarrantyCost += rawCost;
           tw.noW++;
+          tw.oowCost += rawCost;
         }
 
         billableTotal += billableCost;
         totalPartsCost += rawCost;
         (r.parts || []).forEach(p => {
-          partUsageMap[p.pcbCode] = (partUsageMap[p.pcbCode] || 0) + (Number(p.qty) || 0);
+          const key = `${p.pcbCode || ""}||${p.bomCode || ""}`;
+          if (!partUsageMap[key]) {
+            partUsageMap[key] = { pcbCode: p.pcbCode || "N/A", bomCode: p.bomCode || "", qty: 0 };
+          }
+          partUsageMap[key].qty += (Number(p.qty) || 0);
         });
       });
 
       const statsHtml = `
         <div class="bg-slate-50 p-2 rounded border"><b>Total:</b> ${currentFilteredRepairs.length}</div>
         <div class="bg-emerald-50 text-emerald-800 p-2 rounded border"><b>Warranty:</b> ${withW}</div>
-        <div class="bg-amber-50 text-amber-800 p-2 rounded border"><b>Paid:</b> ${noW}</div>
+        <div class="bg-amber-50 text-amber-800 p-2 rounded border"><b>Out of Warranty (Paid):</b> ${noW}</div>
         <div class="bg-teal-50 text-teal-900 p-2 rounded border border-teal-200"><b>Void (Free):</b> ${voidFreeCount}</div>
         <div class="bg-red-50 text-red-800 p-2 rounded border border-red-200"><b>Void (Paid/BER):</b> ${voidOtherCount}</div>
         <div class="bg-emerald-50/90 text-emerald-900 p-2 rounded border border-emerald-300"><b>Warranty Cost:</b> Rs. ${warrantyRepairCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+        <div class="bg-amber-50/90 text-amber-950 p-2 rounded border border-amber-300"><b>Out of Warranty Cost:</b> Rs. ${outOfWarrantyCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-rose-50/90 text-rose-950 p-2 rounded border border-rose-300"><b>Void Repair Total:</b> Rs. ${voidRepairTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-teal-50/90 text-teal-950 p-2 rounded border border-teal-300"><b>Void (Free) Cost (Parts):</b> Rs. ${voidFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-amber-100/80 text-amber-950 p-2 rounded border border-amber-400"><b>Billable / Paid Total:</b> Rs. ${billableTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
@@ -2156,16 +2176,17 @@
               <td class="py-2 px-2.5 text-right text-teal-800">${w.voidFree}</td>
               <td class="py-2 px-2.5 text-right text-red-700">${w.voidOther}</td>
               <td class="py-2 px-2.5 text-right text-emerald-900 font-semibold">Rs. ${w.wCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
+              <td class="py-2 px-2.5 text-right text-amber-900 font-semibold">Rs. ${w.oowCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
               <td class="py-2 px-2.5 text-right text-rose-900 font-semibold">Rs. ${w.vRepairTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
               <td class="py-2 px-2.5 text-right text-teal-900">Rs. ${w.vFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
               <td class="py-2 px-2.5 text-right font-bold text-amber-950">Rs. ${w.billableCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
               <td class="py-2 px-2.5 text-right font-bold text-blue-900">Rs. ${w.totalPartsCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</td>
             </tr>`).join("")
-          : `<tr><td colspan="11" class="py-4 text-center text-slate-400 italic">තෝරාගත් කාලසීමාව සඳහා දත්ත නොමැත.</td></tr>`;
+          : `<tr><td colspan="12" class="py-4 text-center text-slate-400 italic">තෝරාගත් කාලසීමාව සඳහා දත්ත නොමැත.</td></tr>`;
       }
 
-      document.getElementById("parts-consumption-summary").innerHTML = Object.entries(partUsageMap).sort((a, b) => b[1] - a[1])
-        .map(([code, qty]) => `<span class="bg-slate-100 border px-2.5 py-1 rounded-full"><b>${code}:</b> ${qty}</span>`).join("");
+      document.getElementById("parts-consumption-summary").innerHTML = Object.values(partUsageMap).sort((a, b) => b.qty - a.qty)
+        .map(p => `<span class="bg-slate-100 border px-2.5 py-1 rounded-full"><b>${p.pcbCode}</b>${p.bomCode ? ` <span class="text-slate-500 font-mono text-[11px]">(${p.bomCode})</span>` : ""}: <b>${p.qty}</b></span>`).join("");
 
       document.getElementById("repairs-tbody").innerHTML = currentFilteredRepairs.map(r => {
         const partsHtml = (r.parts && r.parts.length > 0)
@@ -2205,7 +2226,7 @@
           <td class="py-2.5 px-2.5 whitespace-nowrap">${wBadge}</td>
           <td class="py-2.5 px-2.5 max-w-[260px] whitespace-normal break-words">${partsHtml}</td>
           <td class="py-2.5 px-2.5 text-xs min-w-[160px]"><div>${r.note || '-'}</div><div class="text-[10px] font-semibold text-indigo-700">${r.addedBy || 'Legacy Record'}</div></td>
-          <td class="py-2.5 px-2.5 text-right min-w-[125px]">${costCellHtml}</td>
+          <td class="py-2.5 px-2.5 text-right min-w-[135px]">${costCellHtml}</td>
           <td class="py-2.5 px-2.5 text-center whitespace-nowrap admin-only no-print ${currentRole !== 'admin' ? 'hidden' : ''}">
             <button onclick="deleteRepair('${r.docId}')" class="text-red-600 text-xs font-semibold">Del</button>
           </td></tr>`;
@@ -2326,6 +2347,7 @@
       const minVal = Math.max(0, Number(document.getElementById("inp-min").value) || 0);
 
       const oldItem = docId ? inventoryList.find(i => i.docId === docId) : null;
+      const targetDocRef = docId ? doc(db, "inventory", docId) : doc(db, "inventory", `item_${Number(document.getElementById("inp-id").value)}`);
       const payload = {
         id: Number(document.getElementById("inp-id").value),
         pcbCode: document.getElementById("inp-pcb").value.trim(),
@@ -2337,7 +2359,16 @@
         minStock: minVal,
         isFree: document.getElementById("inp-free").checked
       };
-      await setDoc(docId ? doc(db, "inventory", docId) : doc(db, "inventory", `item_${payload.id}`), payload, { merge: true });
+
+      const batch = writeBatch(db);
+      batch.set(targetDocRef, payload, { merge: true });
+
+      const matchingTechDocs = techStockList.filter(t => t.invDocId === targetDocRef.id);
+      matchingTechDocs.forEach(t => {
+        batch.update(doc(db, "tech_stock", t.docId), { unitPrice: priceVal });
+      });
+
+      await batch.commit();
 
       if (oldItem) {
         await recordAuditLog(
@@ -2396,17 +2427,18 @@
       if (currentRole === "technician") return;
       const selectedLogin = document.getElementById("repair-tech-filter").value;
       const bounds = getActivePeriodBounds();
-      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,Warranty_Repair_Cost,Void_Paid_Repair_Total,Void_Free_Parts_Cost,Billable_Paid_Total,Total_Parts_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
+      const csv = ["Date,Serial,Warranty,VoidGivenFree,VoidReason,Parts,Warranty_Repair_Cost,Out_Of_Warranty_Cost,Void_Paid_Repair_Total,Void_Free_Parts_Cost,Billable_Paid_Total,Total_Parts_Cost,LoginUser,Note", ...currentFilteredRepairs.map(r => {
         const partsStr = (r.parts || []).map(p => `${p.pcbCode} x${p.qty}`).join("; ");
         const isVoid = r.warranty === "WARRANTY_VOID";
         const isVoidFree = isVoid && !!r.voidGivenFree;
         const freeLabel = isVoidFree ? "FREE" : "";
         const rawCost = getRepairPartsRawCost(r);
         const wRepairCost = r.warranty === "WITH_WARRANTY" ? rawCost : 0;
+        const oowRepairCost = (!isVoid && r.warranty !== "WITH_WARRANTY") ? rawCost : 0;
         const vPaidRepairTotal = (isVoid && !isVoidFree) ? rawCost : 0;
         const vFreeCost = isVoidFree ? rawCost : 0;
         const paidCost = getRepairBillableCost(r);
-        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${wRepairCost},${vPaidRepairTotal},${vFreeCost},${paidCost},${rawCost},"${r.addedBy || ''}","${r.note || ''}"`;
+        return `${r.date},"${r.serialNumber}",${r.warranty},"${freeLabel}","${r.voidReason || ''}","${partsStr}",${wRepairCost},${oowRepairCost},${vPaidRepairTotal},${vFreeCost},${paidCost},${rawCost},"${r.addedBy || ''}","${r.note || ''}"`;
       })].join("\n");
       const safePeriod = bounds.mode.toLowerCase();
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
