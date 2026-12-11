@@ -343,6 +343,8 @@
                 <option value="ISSUE">Issued Only (+)</option>
                 <option value="RETURN">Returned Only (-)</option>
               </select>
+              <input type="date" id="issue-log-from-date" onchange="renderIssueLogs()" title="From Date" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white" />
+              <input type="date" id="issue-log-to-date" onchange="renderIssueLogs()" title="To Date" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white" />
               <input type="text" id="issue-log-search" oninput="renderIssueLogs()" placeholder="🔍 Tech, PCB, BOM..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-xs" />
               <button type="button" onclick="exportIssueLogsCSV()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm">📥 CSV</button>
               <button type="button" onclick="printIssueLogsReport()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm">🖨️ Print / PDF</button>
@@ -2124,6 +2126,14 @@
       if (typeVal !== "ALL") {
         logs = logs.filter(l => String(l.type || "ISSUE").toUpperCase() === typeVal);
       }
+      const fromDate = document.getElementById("issue-log-from-date")?.value || "";
+      const toDate = document.getElementById("issue-log-to-date")?.value || "";
+      if (fromDate) {
+        logs = logs.filter(l => String(l.date || "") >= fromDate);
+      }
+      if (toDate) {
+        logs = logs.filter(l => String(l.date || "") <= toDate);
+      }
       const q = String(document.getElementById("issue-log-search")?.value || "").trim().toLowerCase();
       return logs.map(l => {
         const invMatch = inventoryList.find(i =>
@@ -2204,43 +2214,62 @@
     };
 
     window.printIssueLogsReport = () => {
-      const logs = getFilteredIssueLogs();
+      let logs = getFilteredIssueLogs();
+      const fromDate = document.getElementById("issue-log-from-date")?.value || "";
+      const toDate = document.getElementById("issue-log-to-date")?.value || "";
+      if (fromDate) {
+        logs = logs.filter(l => String(l.date || "") >= fromDate);
+      }
+      if (toDate) {
+        logs = logs.filter(l => String(l.date || "") <= toDate);
+      }
+
       const isTech = currentRole === "technician";
-      const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-      const totalIssuedQty = logs.filter(l => l.type !== "RETURN").reduce((s, l) => s + (Number(l.qty) || 0), 0);
-      const totalReturnedQty = logs.filter(l => l.type === "RETURN").reduce((s, l) => s + (Number(l.qty) || 0), 0);
+      const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
+
+      const totalIssuedQty = logs
+        .filter(l => l.type !== "RETURN")
+        .reduce((s, l) => s + (Number(l.qty) || 0), 0);
+      const totalReturnedQty = logs
+        .filter(l => l.type === "RETURN")
+        .reduce((s, l) => s + (Number(l.qty) || 0), 0);
       const netQty = totalIssuedQty - totalReturnedQty;
-      const netValue = logs.reduce((s, l) => {
-        const sign = l.type === "RETURN" ? -1 : 1;
-        return s + sign * (Number(l.qty) || 0) * (Number(l.unitPrice) || 0);
-      }, 0);
+
       const typeFilterVal = document.getElementById("issue-log-type-filter")?.value || "ALL";
       const searchVal = document.getElementById("issue-log-search")?.value?.trim() || "";
 
-      const rowsHtml = logs.length ? logs.map((l, idx) => {
-        const isRet = l.type === "RETURN";
-        const signedQty = isRet ? -(Number(l.qty) || 0) : (Number(l.qty) || 0);
-        const val = signedQty * (Number(l.unitPrice) || 0);
-        return `<tr>
-          <td class="num">${idx + 1}</td>
-          <td class="mono">${escHtml(l.date || "-")}</td>
-          <td><span class="badge ${isRet ? "badge-ret" : "badge-iss"}">${isRet ? "RETURN" : "ISSUE"}</span></td>
-          <td>${escHtml(l.techEmail || "-")}</td>
-          <td class="mono"><b>${escHtml(l.pcbCode || "-")}</b></td>
-          <td class="mono">${escHtml(l.bomCode || "-")}</td>
-          <td>${escHtml(l.itemName || "-")}</td>
-          <td class="num ${isRet ? "neg" : "pos"}">${isRet ? `-${Number(l.qty) || 0}` : `+${Number(l.qty) || 0}`}</td>
-          ${isTech ? "" : `<td class="num">${(Number(l.unitPrice) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-          <td class="num">${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>`}
-          <td>${escHtml(l.note || "-")} <span class="muted">(${escHtml(l.by || "")})</span></td>
-        </tr>`;
-      }).join("") : `<tr><td colspan="${isTech ? 9 : 11}" style="text-align:center;color:#64748b;padding:16px;">No Issue / Return records found.</td></tr>`;
+      const logDates = logs.map(l => String(l.date || "")).filter(Boolean).sort();
+      const rangeLabel = (fromDate || toDate)
+        ? `${fromDate || "Beginning"} to ${toDate || "Present"}`
+        : (logDates.length ? `${logDates[0]} to ${logDates[logDates.length - 1]}` : "All Dates");
+
+      const rowsHtml = logs.length
+        ? logs.map((l, idx) => {
+            const isRet = l.type === "RETURN";
+            return `<tr>
+              <td class="num">${idx + 1}</td>
+              <td class="mono">${escHtml(l.date || "-")}</td>
+              <td><span class="badge ${isRet ? "badge-ret" : "badge-iss"}">${isRet ? "RETURN" : "ISSUE"}</span></td>
+              <td>${escHtml(l.techEmail || "-")}</td>
+              <td class="mono"><b>${escHtml(l.pcbCode || "-")}</b></td>
+              <td class="mono">${escHtml(l.bomCode || "-")}</td>
+              <td class="num ${isRet ? "neg" : "pos"}">${isRet ? `-${Number(l.qty) || 0}` : `+${Number(l.qty) || 0}`}</td>
+              <td>${escHtml(l.note || "-")} <span class="muted">(${escHtml(l.by || "")})</span></td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="8" style="text-align:center;color:#64748b;padding:16px;">No Issue / Return records found.</td></tr>`;
 
       const reportHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Freesat Tech Issue & Return Report</title>
+  <title>Freesat Tech Issue &amp; Return Report</title>
   <style>
     @page { size: A4 landscape; margin: 12mm; }
     body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; margin: 0; padding: 14px; font-size: 11px; }
@@ -2248,7 +2277,7 @@
     .title { font-size: 17px; font-weight: 700; margin: 0; }
     .sub { font-size: 11px; color: #1d4ed8; font-weight: 600; margin-top: 3px; }
     .meta { text-align: right; font-size: 10px; color: #475569; }
-    .summary { display: grid; grid-template-columns: repeat(${isTech ? 3 : 4}, 1fr); gap: 8px; margin-bottom: 12px; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; }
     .card .lbl { font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 600; }
     .card .val { font-size: 13px; font-weight: 700; margin-top: 2px; }
@@ -2267,25 +2296,24 @@
     .btn { border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
     .btn-p { background: #2563eb; color: #fff; }
     .btn-c { background: #e2e8f0; color: #1e293b; }
-    @media print { .print-bar { display: none !important; } }
+    @media print { .print-bar { display: none; } body { padding: 0; } }
   </style>
 </head>
 <body>
   <div class="header">
     <div>
       <h1 class="title">FREESAT TECHNICIAN ISSUE &amp; RETURN LOGS REPORT</h1>
-      <div class="sub">Records: ${logs.length} | Type: ${escHtml(typeFilterVal)}${searchVal ? ` | Search: "${escHtml(searchVal)}"` : ""}</div>
+      <div class="sub">Date Range: ${escHtml(rangeLabel)} | Records: ${logs.length} | Type: ${escHtml(typeFilterVal)}${searchVal ? ` | Filter: "${escHtml(searchVal)}"` : ""}</div>
     </div>
     <div class="meta">
       <div>Generated: ${escHtml(new Date().toLocaleString())}</div>
-      <div>By: ${escHtml(currentUser?.email || "-")}</div>
+      <div>By: ${escHtml(currentUser?.email || (isTech ? "Technician" : "Admin"))}</div>
     </div>
   </div>
   <div class="summary">
-    <div class="card"><div class="lbl">Total Issued Qty</div><div class="val">+${totalIssuedQty}</div></div>
-    <div class="card"><div class="lbl">Total Returned Qty</div><div class="val">-${totalReturnedQty}</div></div>
+    <div class="card"><div class="lbl">Total Issued Qty</div><div class="val pos">+${totalIssuedQty}</div></div>
+    <div class="card"><div class="lbl">Total Returned Qty</div><div class="val neg">-${totalReturnedQty}</div></div>
     <div class="card"><div class="lbl">Net Held Qty</div><div class="val">${netQty}</div></div>
-    ${isTech ? "" : `<div class="card"><div class="lbl">Net Value (Rs.)</div><div class="val">Rs. ${netValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>`}
   </div>
   <table>
     <thead>
@@ -2296,9 +2324,7 @@
         <th>Technician</th>
         <th>PCB</th>
         <th>BOM Code</th>
-        <th>Part Name</th>
         <th class="num">Qty</th>
-        ${isTech ? "" : `<th class="num">Unit (Rs.)</th><th class="num">Value (Rs.)</th>`}
         <th>Note / By</th>
       </tr>
     </thead>
