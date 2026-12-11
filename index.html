@@ -332,7 +332,22 @@
 
         <!-- Issue History Log -->
         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
-          <h3 class="font-bold text-slate-800 text-sm">📜 උපාංග නිකුත් කිරීමේ ඉතිහාසය (Issue / Return History)</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">📜 උපාංග නිකුත් කිරීමේ ඉතිහාසය (Issue / Return History)</h3>
+              <p class="text-[11px] text-slate-500">Issued / Returned logs සඳහා CSV හෝ Print / PDF Report ලබා ගන්න.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select id="issue-log-type-filter" onchange="renderIssueLogs()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
+                <option value="ALL">All Types (Issue & Return)</option>
+                <option value="ISSUE">Issued Only (+)</option>
+                <option value="RETURN">Returned Only (-)</option>
+              </select>
+              <input type="text" id="issue-log-search" oninput="renderIssueLogs()" placeholder="🔍 Tech, PCB, BOM..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-xs" />
+              <button type="button" onclick="exportIssueLogsCSV()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm">📥 CSV</button>
+              <button type="button" onclick="printIssueLogsReport()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm">🖨️ Print / PDF</button>
+            </div>
+          </div>
           <div class="overflow-x-auto border rounded-lg">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
               <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-xs whitespace-nowrap">
@@ -640,6 +655,26 @@
                   </thead>
                   <tbody id="roles-tbody" class="divide-y divide-slate-100"></tbody>
                 </table>
+              </div>
+            </div>
+
+            <!-- Added & Restocked Stock Report -->
+            <div class="pt-4 border-t space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-xs font-bold uppercase text-slate-700">📥 Added & Restocked Stock Report</h3>
+                  <p id="restock-report-summary" class="text-[11px] text-slate-500">All matching entries</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <input type="date" id="restock-from-date" onchange="renderRestockReport()" title="From Date" class="px-2 py-1 border border-slate-300 rounded-lg text-[11px] bg-white" />
+                  <input type="date" id="restock-to-date" onchange="renderRestockReport()" title="To Date" class="px-2 py-1 border border-slate-300 rounded-lg text-[11px] bg-white" />
+                  <button type="button" onclick="clearRestockFilters()" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-medium">Clear</button>
+                  <button type="button" onclick="exportAddedRestockedCSV()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold shadow-sm">⬇️ Export CSV</button>
+                  <button type="button" onclick="exportAddedRestockedPDF()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-semibold shadow-sm">📄 Export PDF</button>
+                </div>
+              </div>
+              <div id="restock-report-list" class="space-y-1.5 max-h-56 overflow-y-auto text-xs">
+                <p class="text-slate-400 italic">Loading stock addition & restock logs...</p>
               </div>
             </div>
 
@@ -986,6 +1021,305 @@
         });
       } catch (e) {}
     }
+
+    function parseAddedRestockedEntries() {
+      const fromVal = document.getElementById("restock-from-date")?.value || "";
+      const toVal = document.getElementById("restock-to-date")?.value || "";
+      const entries = [];
+
+      function resolveLiveItemMeta(pcbCode, itemName, fallbackPrice) {
+        const cleanPcb = String(pcbCode || "").trim().toLowerCase();
+        const cleanName = String(itemName || "").trim().toLowerCase();
+        const liveMatch = (inventoryList || []).find(i =>
+          (cleanPcb && cleanName && String(i.pcbCode || "").trim().toLowerCase() === cleanPcb && String(i.name || "").trim().toLowerCase() === cleanName) ||
+          (cleanPcb && String(i.pcbCode || "").trim().toLowerCase() === cleanPcb) ||
+          (cleanName && String(i.name || "").trim().toLowerCase() === cleanName)
+        );
+        const bomCode = liveMatch && liveMatch.bomCode ? String(liveMatch.bomCode).trim() : "";
+        if (liveMatch !== undefined && liveMatch.price !== undefined && liveMatch.price !== null && liveMatch.price !== "") {
+          return { price: Number(liveMatch.price) || 0, bomCode };
+        }
+        return { price: Number(fallbackPrice) || 0, bomCode };
+      }
+
+      for (const a of (auditLogsList || [])) {
+        const iso = String(a.createdAt || "");
+        const datePart = iso ? formatLocalDateISO(new Date(iso)) : "";
+        if (fromVal && (!datePart || datePart < fromVal)) continue;
+        if (toVal && (!datePart || datePart > toVal)) continue;
+
+        const detail = String(a.detail || "");
+
+        if (a.action === "STOCK ITEM ADDED") {
+          const addMatch = detail.match(/^\[([^\]]*)\]\s*(.*?)\s*\|\s*Qty:\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*Price:\s*Rs\.\s*([0-9]+(?:\.[0-9]+)?)$/i);
+          const pcbCode = addMatch ? addMatch[1].trim() : "";
+          const itemName = addMatch ? addMatch[2].trim() : detail;
+          const addedQty = addMatch ? Number(addMatch[3]) : 0;
+          const logPrice = addMatch ? Number(addMatch[4]) : 0;
+          if (addedQty > 0) {
+            const meta = resolveLiveItemMeta(pcbCode, itemName, logPrice);
+            entries.push({
+              logType: "ADDED",
+              date: datePart,
+              timestamp: iso,
+              pcbCode,
+              bomCode: meta.bomCode,
+              itemName,
+              oldQty: 0,
+              newQty: addedQty,
+              addedQty,
+              unitPrice: meta.price,
+              by: a.by || "-"
+            });
+          }
+        } else if (a.action === "STOCK ITEM UPDATED") {
+          const updMatch = detail.match(/^\[([^\]]*)\]\s*(.*?)\s*\|\s*Qty:\s*([0-9]+(?:\.[0-9]+)?)\s*->\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*Price:\s*Rs\.\s*([0-9]+(?:\.[0-9]+)?)\s*->\s*Rs\.\s*([0-9]+(?:\.[0-9]+)?)$/i);
+          if (updMatch) {
+            const pcbCode = updMatch[1].trim();
+            const itemName = updMatch[2].trim();
+            const oldQty = Number(updMatch[3]);
+            const newQty = Number(updMatch[4]);
+            const logNewPrice = Number(updMatch[6]);
+            if (newQty > oldQty) {
+              const addedQty = Number((newQty - oldQty).toFixed(4));
+              const meta = resolveLiveItemMeta(pcbCode, itemName, logNewPrice);
+              entries.push({
+                logType: "RESTOCKED",
+                date: datePart,
+                timestamp: iso,
+                pcbCode,
+                bomCode: meta.bomCode,
+                itemName,
+                oldQty,
+                newQty,
+                addedQty,
+                unitPrice: meta.price,
+                by: a.by || "-"
+              });
+            }
+          }
+        }
+      }
+      return entries;
+    }
+
+    function renderRestockReport() {
+      const box = document.getElementById("restock-report-list");
+      const summaryEl = document.getElementById("restock-report-summary");
+      if (!box) return;
+      const entries = parseAddedRestockedEntries();
+      const totalAddedQty = entries.reduce((s, e) => s + (Number(e.addedQty) || 0), 0);
+      if (summaryEl) {
+        summaryEl.textContent = `${entries.length} records | Total Added/Restocked Qty: ${totalAddedQty.toLocaleString("en-US")}`;
+      }
+      if (!entries.length) {
+        box.innerHTML = `<p class="text-slate-400 italic">තෝරාගත් පරාසය තුළ Added / Restocked stock logs නොමැත.</p>`;
+        return;
+      }
+      box.innerHTML = entries.slice(0, 50).map(e => {
+        const dt = e.timestamp ? new Date(e.timestamp).toLocaleString() : e.date;
+        const badge = e.logType === "ADDED"
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">NEW ITEM</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">RESTOCKED</span>`;
+        return `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${badge}
+              <span class="font-bold text-slate-800 truncate">[${e.pcbCode || "-"}] ${e.itemName}</span>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono shrink-0">${dt}</span>
+          </div>
+          <div class="text-slate-700 mt-1 flex flex-wrap items-center justify-between gap-2">
+            <span>Added Qty: <strong class="text-emerald-700">+${e.addedQty.toLocaleString("en-US")}</strong> (Qty: ${e.oldQty} → ${e.newQty})</span>
+            <span class="text-[11px] text-slate-500">Price: Rs. ${Number(e.unitPrice || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} | By: ${e.by}</span>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    window.clearRestockFilters = () => {
+      const f = document.getElementById("restock-from-date");
+      const t = document.getElementById("restock-to-date");
+      if (f) f.value = "";
+      if (t) t.value = "";
+      renderRestockReport();
+    };
+
+    window.exportAddedRestockedCSV = () => {
+      if (currentRole !== "admin") return;
+      const entries = parseAddedRestockedEntries();
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = ["DateTime","Date","Type","PCB Code","BOM Code","Component Name","Added Qty","Old Qty","New Qty","Unit Price (Rs.)","Added Value (Rs.)","By"];
+      const rows = entries.map(e => {
+        const val = Number(((Number(e.addedQty) || 0) * (Number(e.unitPrice) || 0)).toFixed(2));
+        return [
+          esc(e.timestamp ? new Date(e.timestamp).toLocaleString() : ""),
+          esc(e.date),
+          esc(e.logType),
+          esc(e.pcbCode),
+          esc(e.bomCode || ""),
+          esc(e.itemName),
+          e.addedQty,
+          e.oldQty,
+          e.newQty,
+          e.unitPrice,
+          val,
+          esc(e.by)
+        ].join(",");
+      });
+      const csv = [headers.map(esc).join(","), ...rows].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      const stamp = formatLocalDateISO(new Date());
+      a.download = `Freesat_Added_Restocked_Stock_${stamp}.csv`;
+      a.click();
+    };
+
+    window.exportAddedRestockedPDF = () => {
+      if (currentRole !== "admin") return;
+      const entries = parseAddedRestockedEntries();
+      const fromVal = document.getElementById("restock-from-date")?.value || "";
+      const toVal = document.getElementById("restock-to-date")?.value || "";
+      const stamp = formatLocalDateISO(new Date());
+      const rangeLabel = (fromVal || toVal)
+        ? `${fromVal || "Start"} to ${toVal || "Today"}`
+        : "All Dates";
+
+      const escapeHtml = (v) => String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      let totalQty = 0;
+      let totalVal = 0;
+
+      const bodyRows = entries.length
+        ? entries.map((e, idx) => {
+            const qty = Number(e.addedQty) || 0;
+            const unitPrice = Number(e.unitPrice) || 0;
+            const val = Number((qty * unitPrice).toFixed(2));
+            totalQty += qty;
+            totalVal += val;
+            const pcbDisplay = e.pcbCode || e.itemName || "-";
+            const bomDisplay = e.bomCode || "-";
+            return `<tr>
+              <td class="num">${idx + 1}</td>
+              <td class="mono">${escapeHtml(e.date || (e.timestamp ? formatLocalDateISO(new Date(e.timestamp)) : "-"))}</td>
+              <td><span class="badge ${e.logType === "ADDED" ? "badge-add" : "badge-restock"}">${escapeHtml(e.logType)}</span></td>
+              <td class="pcb">${escapeHtml(pcbDisplay)}</td>
+              <td class="mono">${escapeHtml(bomDisplay)}</td>
+              <td class="num bold-green">+${qty.toLocaleString("en-US")}</td>
+              <td class="num">${Number(e.oldQty || 0).toLocaleString("en-US")}</td>
+              <td class="num">${Number(e.newQty || 0).toLocaleString("en-US")}</td>
+              <td class="num">${unitPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td class="num bold">${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td class="by">${escapeHtml(e.by || "-")}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="11" class="empty">No Added / Restocked entries found for the selected filter.</td></tr>`;
+
+      const pdfHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Freesat Added & Restocked Stock Report - ${stamp}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #0f172a; margin: 0; font-size: 11px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
+    .title { font-size: 18px; font-weight: 700; margin: 0; }
+    .subtitle { font-size: 11px; color: #475569; margin-top: 3px; }
+    .meta { text-align: right; font-size: 10px; color: #475569; line-height: 1.5; }
+    .summary { display: flex; gap: 12px; margin-bottom: 12px; }
+    .card { flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; }
+    .card-label { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .card-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #1e293b; color: #ffffff; font-size: 10px; text-transform: uppercase; padding: 7px 8px; border: 1px solid #1e293b; text-align: left; }
+    th.num, td.num { text-align: right; }
+    td { padding: 6px 8px; border: 1px solid #cbd5e1; vertical-align: middle; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    td.pcb { font-weight: 700; color: #1d4ed8; word-break: break-word; max-width: 260px; }
+    td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+    td.by { font-size: 10px; color: #334155; }
+    td.bold { font-weight: 700; }
+    td.bold-green { font-weight: 700; color: #047857; }
+    td.empty { text-align: center; color: #64748b; padding: 18px; font-style: italic; }
+    tr.total-row td { background: #e2e8f0 !important; font-weight: 700; border-top: 2px solid #0f172a; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: 700; }
+    .badge-add { background: #dcfce7; color: #166534; }
+    .badge-restock { background: #dbeafe; color: #1e40af; }
+    .print-bar { position: fixed; bottom: 14px; right: 14px; display: flex; gap: 8px; }
+    .print-btn { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .close-btn { background: #475569; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    @media print { .print-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">Freesat Added &amp; Restocked Stock Report</h1>
+      <div class="subtitle">PCB Code Summary • Period: ${escapeHtml(rangeLabel)}</div>
+    </div>
+    <div class="meta">
+      <div><strong>Generated:</strong> ${escapeHtml(new Date().toLocaleString())}</div>
+      <div><strong>By:</strong> ${escapeHtml(currentUser?.email || "-")}</div>
+    </div>
+  </div>
+  <div class="summary">
+    <div class="card"><div class="card-label">Total Entries</div><div class="card-val">${entries.length}</div></div>
+    <div class="card"><div class="card-label">Total Added / Restocked Qty</div><div class="card-val">+${totalQty.toLocaleString("en-US")}</div></div>
+    <div class="card"><div class="card-label">Total Added Value (Rs.)</div><div class="card-val">Rs. ${totalVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="num">#</th>
+        <th>Date</th>
+        <th>Type</th>
+        <th>PCB Code</th>
+        <th>BOM Code</th>
+        <th class="num">Added Qty</th>
+        <th class="num">Old Qty</th>
+        <th class="num">New Qty</th>
+        <th class="num">Unit Price (Rs.)</th>
+        <th class="num">Added Value (Rs.)</th>
+        <th>By</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${bodyRows}
+      <tr class="total-row">
+        <td colspan="5">TOTAL</td>
+        <td class="num">+${totalQty.toLocaleString("en-US")}</td>
+        <td class="num">-</td>
+        <td class="num">-</td>
+        <td class="num">-</td>
+        <td class="num">${totalVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="print-bar">
+    <button class="print-btn" onclick="window.print()">🖨️ Save as PDF / Print</button>
+    <button class="close-btn" onclick="window.close()">Close</button>
+  </div>
+  <script>window.onload = () => setTimeout(() => window.print(), 200);<\/script>
+</body>
+</html>`;
+
+      const win = window.open("", "_blank");
+      if (win && win.document) {
+        win.document.open();
+        win.document.write(pdfHtml);
+        win.document.close();
+      } else {
+        const blobUrl = URL.createObjectURL(new Blob([pdfHtml], { type: "text/html;charset=utf-8;" }));
+        window.open(blobUrl, "_blank");
+      }
+    };
 
     function renderAuditLogs() {
       const box = document.getElementById("audit-logs-list");
@@ -1496,7 +1830,10 @@
 
       onSnapshot(collection(db, "audit_logs"), (snap) => {
         auditLogsList = snap.docs.map(d => ({ docId: d.id, ...d.data() })).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-        if (currentRole === "admin") renderAuditLogs();
+        if (currentRole === "admin") {
+          renderRestockReport();
+          renderAuditLogs();
+        }
       }, () => {});
 
       onSnapshot(collection(db, "users"), (snap) => {
@@ -1778,20 +2115,51 @@
       }).join("");
     }
 
+    function getFilteredIssueLogs() {
+      let logs = Array.isArray(issueLogsList) ? [...issueLogsList] : [];
+      if (currentRole === "technician" && currentUser?.email) {
+        logs = logs.filter(l => String(l.techEmail || "").toLowerCase() === currentUser.email.toLowerCase());
+      }
+      const typeVal = document.getElementById("issue-log-type-filter")?.value || "ALL";
+      if (typeVal !== "ALL") {
+        logs = logs.filter(l => String(l.type || "ISSUE").toUpperCase() === typeVal);
+      }
+      const q = String(document.getElementById("issue-log-search")?.value || "").trim().toLowerCase();
+      return logs.map(l => {
+        const invMatch = inventoryList.find(i =>
+          (l.itemId && i.id === l.itemId) ||
+          (i.pcbCode === l.pcbCode && i.name === l.itemName)
+        );
+        const bomCode = l.bomCode || invMatch?.bomCode || "";
+        const category = l.category || invMatch?.category || "";
+        const unitPrice = (l.unitPrice !== undefined && l.unitPrice !== null) ? Number(l.unitPrice) || 0 : (Number(invMatch?.price) || 0);
+        return { ...l, bomCode, category, unitPrice };
+      }).filter(l => {
+        if (!q) return true;
+        return (
+          String(l.techEmail || "").toLowerCase().includes(q) ||
+          String(l.pcbCode || "").toLowerCase().includes(q) ||
+          String(l.bomCode || "").toLowerCase().includes(q) ||
+          String(l.itemName || "").toLowerCase().includes(q) ||
+          String(l.note || "").toLowerCase().includes(q) ||
+          String(l.by || "").toLowerCase().includes(q)
+        );
+      });
+    }
+
     function renderIssueLogs() {
       const tbody = document.getElementById("issue-history-tbody");
       if (!tbody) return;
-      let logs = issueLogsList;
-      if (currentRole === "technician") {
-        logs = logs.filter(l => String(l.techEmail || "").toLowerCase() === currentUser.email.toLowerCase());
+      const logs = getFilteredIssueLogs();
+      if (!logs.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">ගැළපෙන Issue / Return records නොමැත.</td></tr>`;
+        return;
       }
       tbody.innerHTML = logs.slice(0, 50).map(l => {
-        const invMatch = inventoryList.find(i => i.pcbCode === l.pcbCode && i.name === l.itemName);
-        const enriched = { ...l, bomCode: l.bomCode || invMatch?.bomCode || "", category: l.category || invMatch?.category || "" };
         return `<tr class="hover:bg-slate-50">
-          <td class="py-2 px-2.5 font-mono text-xs whitespace-nowrap">${l.date}</td>
-          <td class="py-2 px-2.5 text-xs font-medium whitespace-nowrap">${l.techEmail}</td>
-          <td class="py-2 px-2.5 text-xs max-w-[240px] whitespace-normal break-words leading-snug"><b>[${l.pcbCode}]</b> ${formatPartInlineForRole(enriched)}</td>
+          <td class="py-2 px-2.5 font-mono text-xs whitespace-nowrap">${l.date || "-"}</td>
+          <td class="py-2 px-2.5 text-xs font-medium whitespace-nowrap">${l.techEmail || "-"}</td>
+          <td class="py-2 px-2.5 text-xs max-w-[240px] whitespace-normal break-words leading-snug"><b>[${l.pcbCode || "-"}]</b> ${formatPartInlineForRole(l)}</td>
           <td class="py-2 px-2.5 text-right font-bold whitespace-nowrap ${l.type === 'RETURN' ? 'text-amber-700' : 'text-indigo-700'}">
             ${l.type === 'RETURN' ? `-${l.qty} (Return)` : `+${l.qty} (Issued)`}
           </td>
@@ -1799,6 +2167,161 @@
         </tr>`;
       }).join("");
     }
+
+    window.exportIssueLogsCSV = () => {
+      const logs = getFilteredIssueLogs();
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const isTech = currentRole === "technician";
+      const headers = isTech
+        ? ["Date", "Type", "Technician", "PCB Code", "BOM Code", "Category", "Part Name", "Signed Qty", "Note", "By"]
+        : ["Date", "Type", "Technician", "PCB Code", "BOM Code", "Category", "Part Name", "Signed Qty", "Unit Price (Rs.)", "Total Value (Rs.)", "Note", "By"];
+      const rows = logs.map(l => {
+        const isRet = l.type === "RETURN";
+        const signedQty = isRet ? -(Number(l.qty) || 0) : (Number(l.qty) || 0);
+        const val = signedQty * (Number(l.unitPrice) || 0);
+        const base = [
+          esc(l.date || ""),
+          esc(isRet ? "RETURN" : "ISSUE"),
+          esc(l.techEmail || ""),
+          esc(l.pcbCode || ""),
+          esc(l.bomCode || ""),
+          esc(l.category || ""),
+          esc(l.itemName || ""),
+          signedQty
+        ];
+        if (!isTech) {
+          base.push((Number(l.unitPrice) || 0).toFixed(2), val.toFixed(2));
+        }
+        base.push(esc(l.note || ""), esc(l.by || ""));
+        return base.join(",");
+      });
+      const csv = [headers.join(","), ...rows].join("\n");
+      const stamp = new Date().toISOString().slice(0, 10);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `Freesat_Tech_Issue_Return_Logs_${stamp}.csv`;
+      a.click();
+    };
+
+    window.printIssueLogsReport = () => {
+      const logs = getFilteredIssueLogs();
+      const isTech = currentRole === "technician";
+      const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      const totalIssuedQty = logs.filter(l => l.type !== "RETURN").reduce((s, l) => s + (Number(l.qty) || 0), 0);
+      const totalReturnedQty = logs.filter(l => l.type === "RETURN").reduce((s, l) => s + (Number(l.qty) || 0), 0);
+      const netQty = totalIssuedQty - totalReturnedQty;
+      const netValue = logs.reduce((s, l) => {
+        const sign = l.type === "RETURN" ? -1 : 1;
+        return s + sign * (Number(l.qty) || 0) * (Number(l.unitPrice) || 0);
+      }, 0);
+      const typeFilterVal = document.getElementById("issue-log-type-filter")?.value || "ALL";
+      const searchVal = document.getElementById("issue-log-search")?.value?.trim() || "";
+
+      const rowsHtml = logs.length ? logs.map((l, idx) => {
+        const isRet = l.type === "RETURN";
+        const signedQty = isRet ? -(Number(l.qty) || 0) : (Number(l.qty) || 0);
+        const val = signedQty * (Number(l.unitPrice) || 0);
+        return `<tr>
+          <td class="num">${idx + 1}</td>
+          <td class="mono">${escHtml(l.date || "-")}</td>
+          <td><span class="badge ${isRet ? "badge-ret" : "badge-iss"}">${isRet ? "RETURN" : "ISSUE"}</span></td>
+          <td>${escHtml(l.techEmail || "-")}</td>
+          <td class="mono"><b>${escHtml(l.pcbCode || "-")}</b></td>
+          <td class="mono">${escHtml(l.bomCode || "-")}</td>
+          <td>${escHtml(l.itemName || "-")}</td>
+          <td class="num ${isRet ? "neg" : "pos"}">${isRet ? `-${Number(l.qty) || 0}` : `+${Number(l.qty) || 0}`}</td>
+          ${isTech ? "" : `<td class="num">${(Number(l.unitPrice) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>`}
+          <td>${escHtml(l.note || "-")} <span class="muted">(${escHtml(l.by || "")})</span></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="${isTech ? 9 : 11}" style="text-align:center;color:#64748b;padding:16px;">No Issue / Return records found.</td></tr>`;
+
+      const reportHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Freesat Tech Issue & Return Report</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; margin: 0; padding: 14px; font-size: 11px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 12px; }
+    .title { font-size: 17px; font-weight: 700; margin: 0; }
+    .sub { font-size: 11px; color: #1d4ed8; font-weight: 600; margin-top: 3px; }
+    .meta { text-align: right; font-size: 10px; color: #475569; }
+    .summary { display: grid; grid-template-columns: repeat(${isTech ? 3 : 4}, 1fr); gap: 8px; margin-bottom: 12px; }
+    .card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; }
+    .card .lbl { font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 600; }
+    .card .val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    th { background: #f1f5f9; color: #334155; text-align: left; padding: 6px 7px; border-bottom: 1.5px solid #94a3b8; text-transform: uppercase; font-size: 9.5px; }
+    td { padding: 5px 7px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .pos { color: #1d4ed8; font-weight: 700; }
+    .neg { color: #b45309; font-weight: 700; }
+    .muted { color: #64748b; font-size: 9.5px; }
+    .badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; }
+    .badge-iss { background: #e0e7ff; color: #3730a3; }
+    .badge-ret { background: #fef3c7; color: #92400e; }
+    .print-bar { position: fixed; bottom: 14px; right: 14px; display: flex; gap: 8px; }
+    .btn { border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn-p { background: #2563eb; color: #fff; }
+    .btn-c { background: #e2e8f0; color: #1e293b; }
+    @media print { .print-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">FREESAT TECHNICIAN ISSUE &amp; RETURN LOGS REPORT</h1>
+      <div class="sub">Records: ${logs.length} | Type: ${escHtml(typeFilterVal)}${searchVal ? ` | Search: "${escHtml(searchVal)}"` : ""}</div>
+    </div>
+    <div class="meta">
+      <div>Generated: ${escHtml(new Date().toLocaleString())}</div>
+      <div>By: ${escHtml(currentUser?.email || "-")}</div>
+    </div>
+  </div>
+  <div class="summary">
+    <div class="card"><div class="lbl">Total Issued Qty</div><div class="val">+${totalIssuedQty}</div></div>
+    <div class="card"><div class="lbl">Total Returned Qty</div><div class="val">-${totalReturnedQty}</div></div>
+    <div class="card"><div class="lbl">Net Held Qty</div><div class="val">${netQty}</div></div>
+    ${isTech ? "" : `<div class="card"><div class="lbl">Net Value (Rs.)</div><div class="val">Rs. ${netValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>`}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="num">#</th>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Technician</th>
+        <th>PCB</th>
+        <th>BOM Code</th>
+        <th>Part Name</th>
+        <th class="num">Qty</th>
+        ${isTech ? "" : `<th class="num">Unit (Rs.)</th><th class="num">Value (Rs.)</th>`}
+        <th>Note / By</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="print-bar">
+    <button class="btn btn-p" onclick="window.print()">🖨️ Save as PDF / Print</button>
+    <button class="btn btn-c" onclick="window.close()">Close</button>
+  </div>
+  <script>window.onload = () => setTimeout(() => window.print(), 200);<\/script>
+</body>
+</html>`;
+
+      const win = window.open("", "_blank");
+      if (win && win.document) {
+        win.document.open();
+        win.document.write(reportHtml);
+        win.document.close();
+      } else {
+        const blobUrl = URL.createObjectURL(new Blob([reportHtml], { type: "text/html;charset=utf-8;" }));
+        window.open(blobUrl, "_blank");
+      }
+    };
 
     // --- REPAIR PARTS SELECTOR (SEPARATE FOR TECHNICIAN vs ADMIN) ---
     window.populatePartDropdown = () => {
@@ -2470,6 +2993,7 @@
       }
       if (tab === "admin" && currentRole === "admin") {
         renderAutoSnapshotsList();
+        renderRestockReport();
         renderAuditLogs();
       }
     };
