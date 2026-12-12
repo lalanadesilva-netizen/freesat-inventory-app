@@ -210,17 +210,17 @@
       <section id="view-stock" class="space-y-4">
         <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2 flex-1 w-full">
-            <input type="text" id="stock-search" oninput="renderInventory()"
+            <input type="text" id="stock-search" oninput="stockCurrentPage=1;renderInventory()"
               placeholder="🔍 PCB Code, BOM Code හෝ නම සොයන්න..."
               class="flex-1 min-w-[200px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
-            <select id="stock-category" onchange="renderInventory()" class="px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <select id="stock-category" onchange="stockCurrentPage=1;renderInventory()" class="px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
               <option value="ALL">All Categories</option>
               <option value="IC">IC</option><option value="Capacitors">Capacitors</option><option value="Resistors">Resistors</option>
               <option value="Diodes & MOSFETs">Diodes & MOSFETs</option><option value="Inductors & Beads">Inductors & Beads</option>
               <option value="Connectors & Jacks">Connectors & Jacks</option><option value="Crystals & Sensors">Crystals & Sensors</option>
               <option value="Hardware & Mechanical">Hardware & Mechanical</option>
             </select>
-            <select id="stock-type-filter" onchange="renderInventory()" class="px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <select id="stock-type-filter" onchange="stockCurrentPage=1;renderInventory()" class="px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
               <option value="ALL">Paid + Free</option>
               <option value="PAID">Paid Only</option>
               <option value="FREE">Free Only</option>
@@ -251,6 +251,22 @@
               </thead>
               <tbody id="inventory-tbody" class="divide-y divide-slate-100"></tbody>
             </table>
+          </div>
+          <div id="stock-pagination-bar" class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div id="stock-page-info" class="text-slate-600 font-medium">Showing 0 of 0 records</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-slate-600 flex items-center gap-1">
+                <span>Per page:</span>
+                <select id="stock-page-size" onchange="changeStockPageSize(this.value)" class="px-2 py-1 border border-slate-300 rounded-lg bg-white text-xs font-medium">
+                  <option value="10">10</option>
+                  <option value="20" selected>20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="ALL">All</option>
+                </select>
+              </label>
+              <div id="stock-page-buttons" class="flex items-center gap-1"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -338,14 +354,14 @@
               <p class="text-[11px] text-slate-500">Issued / Returned logs සඳහා CSV හෝ Print / PDF Report ලබා ගන්න.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <select id="issue-log-type-filter" onchange="renderIssueLogs()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
+              <select id="issue-log-type-filter" onchange="issueLogCurrentPage=1;renderIssueLogs()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
                 <option value="ALL">All Types (Issue & Return)</option>
                 <option value="ISSUE">Issued Only (+)</option>
                 <option value="RETURN">Returned Only (-)</option>
               </select>
-              <input type="date" id="issue-log-from-date" onchange="renderIssueLogs()" title="From Date" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white" />
-              <input type="date" id="issue-log-to-date" onchange="renderIssueLogs()" title="To Date" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white" />
-              <input type="text" id="issue-log-search" oninput="renderIssueLogs()" placeholder="🔍 Tech, PCB, BOM..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-xs" />
+              <input type="date" id="issue-log-from-date" onchange="issueLogCurrentPage=1;renderIssueLogs()" title="From Date" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white" />
+              <input type="date" id="issue-log-to-date" onchange="issueLogCurrentPage=1;renderIssueLogs()" title="To Date" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white" />
+              <input type="text" id="issue-log-search" oninput="issueLogCurrentPage=1;renderIssueLogs()" placeholder="🔍 Tech, PCB, BOM..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-xs" />
               <button type="button" onclick="exportIssueLogsCSV()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm">📥 CSV</button>
               <button type="button" onclick="printIssueLogsReport()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm">🖨️ Print / PDF</button>
             </div>
@@ -363,6 +379,22 @@
               </thead>
               <tbody id="issue-history-tbody" class="divide-y divide-slate-100"></tbody>
             </table>
+          </div>
+          <div id="issue-logs-pagination-bar" class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 rounded-b-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div id="issue-logs-page-info" class="text-slate-600 font-medium">Showing 0 of 0 records</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-slate-600 flex items-center gap-1">
+                <span>Per page:</span>
+                <select id="issue-log-page-size" onchange="changeIssueLogPageSize(this.value)" class="px-2 py-1 border border-slate-300 rounded-lg bg-white text-xs font-medium">
+                  <option value="10">10</option>
+                  <option value="20" selected>20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="ALL">All</option>
+                </select>
+              </label>
+              <div id="issue-logs-page-buttons" class="flex items-center gap-1"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -503,7 +535,7 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              <input type="text" id="repair-search" oninput="renderRepairs()" placeholder="🔍 Serial No, Part හෝ Void..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              <input type="text" id="repair-search" oninput="repairCurrentPage=1;renderRepairs()" placeholder="🔍 Serial No, Part හෝ Void..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
 
               <!-- Period Selector -->
               <select id="repair-period-mode" onchange="onPeriodModeChange()" class="px-3 py-2 border-2 border-blue-500 rounded-lg text-sm bg-blue-50/40 font-semibold text-slate-800">
@@ -514,11 +546,11 @@
                 <option value="CUSTOM_RANGE">↔️ Custom Date Range</option>
               </select>
 
-              <select id="repair-tech-filter" onchange="renderRepairs()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium text-slate-800">
+              <select id="repair-tech-filter" onchange="repairCurrentPage=1;renderRepairs()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium text-slate-800">
                 <option value="ALL">👤 Login: All Users</option>
               </select>
 
-              <select id="repair-warranty-filter" onchange="renderRepairs()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <select id="repair-warranty-filter" onchange="repairCurrentPage=1;renderRepairs()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
                 <option value="ALL">Warranty: All</option>
                 <option value="WITH_WARRANTY">With Warranty</option>
                 <option value="NO_WARRANTY">Out of Warranty (Paid)</option>
@@ -532,13 +564,13 @@
             <div id="repair-custom-period-row" class="hidden flex-wrap items-center gap-2 pt-1">
               <div id="month-picker-wrap" class="hidden flex items-center gap-2">
                 <label class="text-xs font-semibold text-slate-600">මාසය (Month):</label>
-                <input type="month" id="repair-month-filter" onchange="renderRepairs()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
+                <input type="month" id="repair-month-filter" onchange="repairCurrentPage=1;renderRepairs()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
               </div>
               <div id="date-range-wrap" class="hidden flex-wrap items-center gap-2">
                 <label class="text-xs font-semibold text-slate-600">From:</label>
-                <input type="date" id="repair-from-date" onchange="renderRepairs()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
+                <input type="date" id="repair-from-date" onchange="repairCurrentPage=1;renderRepairs()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
                 <label class="text-xs font-semibold text-slate-600">To:</label>
-                <input type="date" id="repair-to-date" onchange="renderRepairs()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
+                <input type="date" id="repair-to-date" onchange="repairCurrentPage=1;renderRepairs()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
               </div>
               <span id="active-period-badge" class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
             </div>
@@ -565,6 +597,22 @@
                 </thead>
                 <tbody id="repairs-tbody" class="divide-y divide-slate-100"></tbody>
               </table>
+            </div>
+            <div id="repairs-pagination-bar" class="no-print px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div id="repairs-page-info" class="text-slate-600 font-medium">Showing 0 of 0 records</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-slate-600 flex items-center gap-1">
+                  <span>Per page:</span>
+                  <select id="repair-page-size" onchange="changeRepairPageSize(this.value)" class="px-2 py-1 border border-slate-300 rounded-lg bg-white text-xs font-medium">
+                    <option value="10">10</option>
+                    <option value="20" selected>20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="ALL">All</option>
+                  </select>
+                </label>
+                <div id="repairs-page-buttons" class="flex items-center gap-1"></div>
+              </div>
             </div>
           </div>
 
@@ -901,6 +949,9 @@
     let currentUser = null, currentRole = "viewer";
     let inventoryList = [], repairsList = [], techStockList = [], issueLogsList = [], usersList = [], auditLogsList = [];
     let currentFilteredRepairs = [], draftParts = [], issueDraftParts = [];
+    let repairCurrentPage = 1, repairPageSize = 20;
+    let stockCurrentPage = 1, stockPageSize = 20;
+    let issueLogCurrentPage = 1, issueLogPageSize = 20;
     let initialSyncDone = { inv: false, rep: false };
     let chartInstances = { status: null, cost: null, parts: null };
 
@@ -1420,6 +1471,7 @@
     }
 
     window.onPeriodModeChange = () => {
+      repairCurrentPage = 1;
       const mode = document.getElementById("repair-period-mode").value;
       const customRow = document.getElementById("repair-custom-period-row");
       const monthWrap = document.getElementById("month-picker-wrap");
@@ -1907,7 +1959,51 @@
         const matchType = type === "ALL" || (type === "PAID" && !item.isFree) || (type === "FREE" && item.isFree) || (type === "LOW" && Number(item.qty) <= Number(item.minStock));
         return matchQ && matchCat && matchType;
       });
-      document.getElementById("inventory-tbody").innerHTML = filtered.map(item => {
+      const totalFiltered = filtered.length;
+      const effectivePageSize = (stockPageSize === "ALL" || !stockPageSize) ? Math.max(totalFiltered, 1) : Number(stockPageSize);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+      if (stockCurrentPage > totalPages) stockCurrentPage = totalPages;
+      if (stockCurrentPage < 1) stockCurrentPage = 1;
+
+      const startIdx = (stockCurrentPage - 1) * effectivePageSize;
+      const endIdx = Math.min(startIdx + effectivePageSize, totalFiltered);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+      const pageInfoEl = document.getElementById("stock-page-info");
+      if (pageInfoEl) {
+        pageInfoEl.textContent = totalFiltered === 0
+          ? "Showing 0 of 0 records"
+          : `Showing ${startIdx + 1}–${endIdx} of ${totalFiltered} records (Page ${stockCurrentPage} of ${totalPages})`;
+      }
+
+      const pageBtnsEl = document.getElementById("stock-page-buttons");
+      if (pageBtnsEl) {
+        if (totalFiltered <= effectivePageSize && stockPageSize !== "ALL") {
+          pageBtnsEl.innerHTML = "";
+        } else {
+          let btns = `<button type="button" onclick="goToStockPage(${stockCurrentPage - 1})" ${stockCurrentPage <= 1 ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">‹ Prev</button>`;
+          const windowRadius = 2;
+          const startP = Math.max(1, stockCurrentPage - windowRadius);
+          const endP = Math.min(totalPages, stockCurrentPage + windowRadius);
+          if (startP > 1) {
+            btns += `<button type="button" onclick="goToStockPage(1)" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">1</button>`;
+            if (startP > 2) btns += `<span class="px-1 text-slate-400">…</span>`;
+          }
+          for (let p = startP; p <= endP; p++) {
+            const active = p === stockCurrentPage;
+            btns += `<button type="button" onclick="goToStockPage(${p})" class="px-2.5 py-1 border rounded-lg font-semibold ${active ? "bg-blue-600 text-white border-blue-600" : "bg-white hover:bg-slate-100 text-slate-700"}">${p}</button>`;
+          }
+          if (endP < totalPages) {
+            if (endP < totalPages - 1) btns += `<span class="px-1 text-slate-400">…</span>`;
+            btns += `<button type="button" onclick="goToStockPage(${totalPages})" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">${totalPages}</button>`;
+          }
+          btns += `<button type="button" onclick="goToStockPage(${stockCurrentPage + 1})" ${stockCurrentPage >= totalPages ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">Next ›</button>`;
+          pageBtnsEl.innerHTML = btns;
+        }
+      }
+
+      document.getElementById("inventory-tbody").innerHTML = pageItems.length
+        ? pageItems.map(item => {
         const isLow = Number(item.qty) <= Number(item.minStock);
         const total = (Number(item.qty) * Number(item.price)).toLocaleString("en-US", { maximumFractionDigits: 2 });
         return `<tr class="hover:bg-slate-50 ${isLow ? 'bg-amber-50/50' : ''}">
@@ -1924,7 +2020,20 @@
             <button onclick="deleteItem('${item.docId}')" class="text-red-600 text-xs font-semibold">Del</button>
           </td>
         </tr>`;
-      }).join("");
+      }).join("")
+        : `<tr><td colspan="9" class="py-6 text-center text-xs text-slate-400 italic">තෝරාගත් filters සඳහා Stock අයිතම නොමැත.</td></tr>`;
+    };
+
+    window.goToStockPage = (pageNum) => {
+      stockCurrentPage = Math.max(1, Number(pageNum) || 1);
+      renderInventory();
+      document.getElementById("stock-pagination-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    window.changeStockPageSize = (val) => {
+      stockPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 20);
+      stockCurrentPage = 1;
+      renderInventory();
     };
 
     // --- TECHNICIAN STOCK ISSUE & RETURN FUNCTIONS ---
@@ -2161,11 +2270,54 @@
       const tbody = document.getElementById("issue-history-tbody");
       if (!tbody) return;
       const logs = getFilteredIssueLogs();
-      if (!logs.length) {
+      const totalFiltered = logs.length;
+      const effectivePageSize = (issueLogPageSize === "ALL" || !issueLogPageSize) ? Math.max(totalFiltered, 1) : Number(issueLogPageSize);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+      if (issueLogCurrentPage > totalPages) issueLogCurrentPage = totalPages;
+      if (issueLogCurrentPage < 1) issueLogCurrentPage = 1;
+
+      const startIdx = (issueLogCurrentPage - 1) * effectivePageSize;
+      const endIdx = Math.min(startIdx + effectivePageSize, totalFiltered);
+      const pageLogs = logs.slice(startIdx, endIdx);
+
+      const pageInfoEl = document.getElementById("issue-logs-page-info");
+      if (pageInfoEl) {
+        pageInfoEl.textContent = totalFiltered === 0
+          ? "Showing 0 of 0 records"
+          : `Showing ${startIdx + 1}–${endIdx} of ${totalFiltered} records (Page ${issueLogCurrentPage} of ${totalPages})`;
+      }
+
+      const pageBtnsEl = document.getElementById("issue-logs-page-buttons");
+      if (pageBtnsEl) {
+        if (totalFiltered <= effectivePageSize && issueLogPageSize !== "ALL") {
+          pageBtnsEl.innerHTML = "";
+        } else {
+          let btns = `<button type="button" onclick="goToIssueLogPage(${issueLogCurrentPage - 1})" ${issueLogCurrentPage <= 1 ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">‹ Prev</button>`;
+          const windowRadius = 2;
+          const startP = Math.max(1, issueLogCurrentPage - windowRadius);
+          const endP = Math.min(totalPages, issueLogCurrentPage + windowRadius);
+          if (startP > 1) {
+            btns += `<button type="button" onclick="goToIssueLogPage(1)" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">1</button>`;
+            if (startP > 2) btns += `<span class="px-1 text-slate-400">…</span>`;
+          }
+          for (let p = startP; p <= endP; p++) {
+            const active = p === issueLogCurrentPage;
+            btns += `<button type="button" onclick="goToIssueLogPage(${p})" class="px-2.5 py-1 border rounded-lg font-semibold ${active ? "bg-blue-600 text-white border-blue-600" : "bg-white hover:bg-slate-100 text-slate-700"}">${p}</button>`;
+          }
+          if (endP < totalPages) {
+            if (endP < totalPages - 1) btns += `<span class="px-1 text-slate-400">…</span>`;
+            btns += `<button type="button" onclick="goToIssueLogPage(${totalPages})" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">${totalPages}</button>`;
+          }
+          btns += `<button type="button" onclick="goToIssueLogPage(${issueLogCurrentPage + 1})" ${issueLogCurrentPage >= totalPages ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">Next ›</button>`;
+          pageBtnsEl.innerHTML = btns;
+        }
+      }
+
+      if (!pageLogs.length) {
         tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">ගැළපෙන Issue / Return records නොමැත.</td></tr>`;
         return;
       }
-      tbody.innerHTML = logs.slice(0, 50).map(l => {
+      tbody.innerHTML = pageLogs.map(l => {
         return `<tr class="hover:bg-slate-50">
           <td class="py-2 px-2.5 font-mono text-xs whitespace-nowrap">${l.date || "-"}</td>
           <td class="py-2 px-2.5 text-xs font-medium whitespace-nowrap">${l.techEmail || "-"}</td>
@@ -2177,6 +2329,18 @@
         </tr>`;
       }).join("");
     }
+
+    window.goToIssueLogPage = (pageNum) => {
+      issueLogCurrentPage = Math.max(1, Number(pageNum) || 1);
+      renderIssueLogs();
+      document.getElementById("issue-logs-pagination-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    window.changeIssueLogPageSize = (val) => {
+      issueLogPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 20);
+      issueLogCurrentPage = 1;
+      renderIssueLogs();
+    };
 
     window.exportIssueLogsCSV = () => {
       const logs = getFilteredIssueLogs();
@@ -2881,7 +3045,51 @@
       document.getElementById("parts-consumption-summary").innerHTML = sortedParts
         .map(p => `<span class="bg-slate-100 border px-2.5 py-1 rounded-full"><b>${p.pcbCode}</b>${p.bomCode ? ` <span class="text-slate-500 font-mono text-[11px]">(${p.bomCode})</span>` : ""}: <b>${p.qty}</b></span>`).join("");
 
-      document.getElementById("repairs-tbody").innerHTML = currentFilteredRepairs.map(r => {
+      const totalFiltered = currentFilteredRepairs.length;
+      const effectivePageSize = (repairPageSize === "ALL" || !repairPageSize) ? Math.max(totalFiltered, 1) : Number(repairPageSize);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+      if (repairCurrentPage > totalPages) repairCurrentPage = totalPages;
+      if (repairCurrentPage < 1) repairCurrentPage = 1;
+
+      const startIdx = (repairCurrentPage - 1) * effectivePageSize;
+      const endIdx = Math.min(startIdx + effectivePageSize, totalFiltered);
+      const pageRecords = currentFilteredRepairs.slice(startIdx, endIdx);
+
+      const pageInfoEl = document.getElementById("repairs-page-info");
+      if (pageInfoEl) {
+        pageInfoEl.textContent = totalFiltered === 0
+          ? "Showing 0 of 0 records"
+          : `Showing ${startIdx + 1}–${endIdx} of ${totalFiltered} records (Page ${repairCurrentPage} of ${totalPages})`;
+      }
+
+      const pageBtnsEl = document.getElementById("repairs-page-buttons");
+      if (pageBtnsEl) {
+        if (totalFiltered <= effectivePageSize && repairPageSize !== "ALL") {
+          pageBtnsEl.innerHTML = "";
+        } else {
+          let btns = `<button type="button" onclick="goToRepairPage(${repairCurrentPage - 1})" ${repairCurrentPage <= 1 ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">‹ Prev</button>`;
+          const windowRadius = 2;
+          const startP = Math.max(1, repairCurrentPage - windowRadius);
+          const endP = Math.min(totalPages, repairCurrentPage + windowRadius);
+          if (startP > 1) {
+            btns += `<button type="button" onclick="goToRepairPage(1)" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">1</button>`;
+            if (startP > 2) btns += `<span class="px-1 text-slate-400">…</span>`;
+          }
+          for (let p = startP; p <= endP; p++) {
+            const active = p === repairCurrentPage;
+            btns += `<button type="button" onclick="goToRepairPage(${p})" class="px-2.5 py-1 border rounded-lg font-semibold ${active ? "bg-blue-600 text-white border-blue-600" : "bg-white hover:bg-slate-100 text-slate-700"}">${p}</button>`;
+          }
+          if (endP < totalPages) {
+            if (endP < totalPages - 1) btns += `<span class="px-1 text-slate-400">…</span>`;
+            btns += `<button type="button" onclick="goToRepairPage(${totalPages})" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">${totalPages}</button>`;
+          }
+          btns += `<button type="button" onclick="goToRepairPage(${repairCurrentPage + 1})" ${repairCurrentPage >= totalPages ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">Next ›</button>`;
+          pageBtnsEl.innerHTML = btns;
+        }
+      }
+
+      document.getElementById("repairs-tbody").innerHTML = pageRecords.length
+        ? pageRecords.map(r => {
         const partsHtml = (r.parts && r.parts.length > 0)
           ? r.parts.map(p => `<span class="inline-block bg-slate-100 border rounded px-1.5 py-0.5 text-xs mr-1 mb-0.5"><b>${p.pcbCode}</b> ×${p.qty}</span>`).join("")
           : `<span class="text-xs italic text-slate-400">No parts replaced (BER)</span>`;
@@ -2923,7 +3131,20 @@
           <td class="py-2.5 px-2.5 text-center whitespace-nowrap admin-only no-print ${currentRole !== 'admin' ? 'hidden' : ''}">
             <button onclick="deleteRepair('${r.docId}')" class="text-red-600 text-xs font-semibold">Del</button>
           </td></tr>`;
-      }).join("");
+      }).join("")
+        : `<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400 italic">තෝරාගත් filters සඳහා Repair වාර්තා නොමැත.</td></tr>`;
+    };
+
+    window.goToRepairPage = (pageNum) => {
+      repairCurrentPage = Math.max(1, Number(pageNum) || 1);
+      renderRepairs();
+      document.getElementById("repairs-pagination-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    window.changeRepairPageSize = (val) => {
+      repairPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 20);
+      repairCurrentPage = 1;
+      renderRepairs();
     };
 
     window.deleteRepair = async (docId) => {
