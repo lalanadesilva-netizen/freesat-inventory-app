@@ -324,7 +324,7 @@
               <h3 class="font-bold text-slate-900 text-sm sm:text-base" id="tech-stock-heading">🎒 Technicians සතුව ඇති ඉතිරි තොග (Current Technician Stock)</h3>
               <p class="text-xs text-slate-500">Technician විසින් Repair වලට භාවිතා කරන විට මෙම තොගයෙන් ස්වයංක්‍රීයව අඩු වේ.</p>
             </div>
-            <select id="filter-tech-stock-user" onchange="renderTechStock()" class="admin-only hidden px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <select id="filter-tech-stock-user" onchange="techStockCurrentPage=1;renderTechStock()" class="admin-only hidden px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
               <option value="ALL">All Technicians</option>
             </select>
           </div>
@@ -343,6 +343,22 @@
               </thead>
               <tbody id="tech-stock-tbody" class="divide-y divide-slate-100"></tbody>
             </table>
+          </div>
+          <div id="tech-stock-pagination-bar" class="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div id="tech-stock-page-info" class="text-slate-600 font-medium">Showing 0 of 0 records</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-slate-600 flex items-center gap-1">
+                <span>Per page:</span>
+                <select id="tech-stock-page-size" onchange="changeTechStockPageSize(this.value)" class="px-2 py-1 border border-slate-300 rounded-lg bg-white text-xs font-medium">
+                  <option value="10">10</option>
+                  <option value="20" selected>20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="ALL">All</option>
+                </select>
+              </label>
+              <div id="tech-stock-page-buttons" class="flex items-center gap-1"></div>
+            </div>
           </div>
         </div>
 
@@ -453,6 +469,17 @@
             </div>
           </div>
 
+          <!-- Out of Warranty FOC / Free Approval Box -->
+          <div id="rep-oow-free-box" class="hidden mb-4 p-3 rounded-lg bg-amber-50 border border-amber-300">
+            <label class="inline-flex items-start gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="rep-oow-free" onchange="onWarrantyChange()" class="mt-0.5 w-4 h-4 accent-emerald-600 rounded" />
+              <div>
+                <span class="text-xs font-bold text-amber-950 block">🎁 Out of Warranty — Given Free / FOC (Special Approval)</span>
+                <span class="text-[11px] text-slate-600 block">තෝරා ගතහොත් Report එකේ <b>OOW (FOC)</b> ලෙස පෙන්වන අතර Billable / Paid Total එකට <b>Rs. 0</b> ලෙස ගණනය වේ (Parts cost එක OOW FOC Cost හි වෙනම පෙනෙන අතර Stock එකෙන් අඩු වේ).</span>
+              </div>
+            </label>
+          </div>
+
           <!-- Warranty Void Reason & Free/Paid Delivery Box -->
           <div id="rep-void-reason-box" class="hidden mb-4 p-3.5 rounded-lg bg-red-50 border border-red-300 space-y-3">
             <div>
@@ -555,6 +582,7 @@
                 <option value="WITH_WARRANTY">With Warranty</option>
                 <option value="NO_WARRANTY">Out of Warranty (Paid)</option>
                 <option value="WARRANTY_VOID">Warranty Void (All)</option>
+                <option value="OOW_FREE">🎁 Out of Warranty — FOC Only</option>
                 <option value="VOID_FREE">🎁 Void — Given Free Only</option>
                 <option value="VOID_PAID">💰 Void — Paid / BER Only</option>
               </select>
@@ -723,8 +751,20 @@
                   <button type="button" onclick="exportAddedRestockedPDF()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-semibold shadow-sm">📄 Export PDF</button>
                 </div>
               </div>
-              <div id="restock-report-list" class="space-y-1.5 max-h-56 overflow-y-auto text-xs">
+              <div id="restock-report-list" class="space-y-1.5 text-xs">
                 <p class="text-slate-400 italic">Loading stock addition & restock logs...</p>
+              </div>
+              <div id="restock-pagination-bar" class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div id="restock-page-info" class="text-slate-600 font-medium">Showing 0 of 0</div>
+                <div class="flex items-center gap-1.5">
+                  <select id="restock-page-size" onchange="changeRestockPageSize(this.value)" class="px-1.5 py-0.5 border border-slate-300 rounded bg-white text-[11px]">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="ALL">All</option>
+                  </select>
+                  <div id="restock-page-buttons" class="flex items-center gap-1"></div>
+                </div>
               </div>
             </div>
 
@@ -732,10 +772,22 @@
             <div class="pt-4 border-t space-y-2">
               <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold uppercase text-slate-700">🕵️ System Audit Trail (Deletes, Edits & Recalculations)</h3>
-                <span class="text-[11px] text-slate-400">Latest 30</span>
+                <span id="audit-total-badge" class="text-[11px] text-slate-400">All logs</span>
               </div>
-              <div id="audit-logs-list" class="space-y-1.5 max-h-64 overflow-y-auto text-xs">
+              <div id="audit-logs-list" class="space-y-1.5 text-xs">
                 <p class="text-slate-400 italic">Loading audit logs...</p>
+              </div>
+              <div id="audit-pagination-bar" class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div id="audit-page-info" class="text-slate-600 font-medium">Showing 0 of 0</div>
+                <div class="flex items-center gap-1.5">
+                  <select id="audit-page-size" onchange="changeAuditPageSize(this.value)" class="px-1.5 py-0.5 border border-slate-300 rounded bg-white text-[11px]">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="ALL">All</option>
+                  </select>
+                  <div id="audit-page-buttons" class="flex items-center gap-1"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -952,6 +1004,9 @@
     let repairCurrentPage = 1, repairPageSize = 20;
     let stockCurrentPage = 1, stockPageSize = 20;
     let issueLogCurrentPage = 1, issueLogPageSize = 20;
+    let techStockCurrentPage = 1, techStockPageSize = 20;
+    let auditLogCurrentPage = 1, auditLogPageSize = 10;
+    let restockLogCurrentPage = 1, restockLogPageSize = 10;
     let initialSyncDone = { inv: false, rep: false };
     let chartInstances = { status: null, cost: null, parts: null };
 
@@ -1165,11 +1220,25 @@
       if (summaryEl) {
         summaryEl.textContent = `${entries.length} records | Total Added/Restocked Qty: ${totalAddedQty.toLocaleString("en-US")}`;
       }
-      if (!entries.length) {
+      const totalFiltered = entries.length;
+      const effectivePageSize = (restockLogPageSize === "ALL" || !restockLogPageSize) ? Math.max(totalFiltered, 1) : Number(restockLogPageSize);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+      if (restockLogCurrentPage > totalPages) restockLogCurrentPage = totalPages;
+      if (restockLogCurrentPage < 1) restockLogCurrentPage = 1;
+      const startIdx = (restockLogCurrentPage - 1) * effectivePageSize;
+      const endIdx = Math.min(startIdx + effectivePageSize, totalFiltered);
+      const pageEntries = entries.slice(startIdx, endIdx);
+
+      const pInfo = document.getElementById("restock-page-info");
+      if (pInfo) pInfo.textContent = totalFiltered === 0 ? "0 records" : `${startIdx + 1}–${endIdx} of ${totalFiltered} (Page ${restockLogCurrentPage}/${totalPages})`;
+      const pBtns = document.getElementById("restock-page-buttons");
+      if (pBtns) pBtns.innerHTML = buildPaginationHTML(restockLogCurrentPage, totalPages, totalFiltered, "goToRestockPage");
+
+      if (!pageEntries.length) {
         box.innerHTML = `<p class="text-slate-400 italic">තෝරාගත් පරාසය තුළ Added / Restocked stock logs නොමැත.</p>`;
         return;
       }
-      box.innerHTML = entries.slice(0, 50).map(e => {
+      box.innerHTML = pageEntries.map(e => {
         const dt = e.timestamp ? new Date(e.timestamp).toLocaleString() : e.date;
         const badge = e.logType === "ADDED"
           ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">NEW ITEM</span>`
@@ -1190,11 +1259,23 @@
       }).join("");
     }
 
+    window.goToRestockPage = (pageNum) => {
+      restockLogCurrentPage = Math.max(1, Number(pageNum) || 1);
+      renderRestockReport();
+    };
+
+    window.changeRestockPageSize = (val) => {
+      restockLogPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 10);
+      restockLogCurrentPage = 1;
+      renderRestockReport();
+    };
+
     window.clearRestockFilters = () => {
       const f = document.getElementById("restock-from-date");
       const t = document.getElementById("restock-to-date");
       if (f) f.value = "";
       if (t) t.value = "";
+      restockLogCurrentPage = 1;
       renderRestockReport();
     };
 
@@ -1377,11 +1458,28 @@
     function renderAuditLogs() {
       const box = document.getElementById("audit-logs-list");
       if (!box) return;
-      if (!auditLogsList.length) {
+      const badge = document.getElementById("audit-total-badge");
+      if (badge) badge.textContent = `${auditLogsList.length} logs`;
+
+      const totalFiltered = auditLogsList.length;
+      const effectivePageSize = (auditLogPageSize === "ALL" || !auditLogPageSize) ? Math.max(totalFiltered, 1) : Number(auditLogPageSize);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+      if (auditLogCurrentPage > totalPages) auditLogCurrentPage = totalPages;
+      if (auditLogCurrentPage < 1) auditLogCurrentPage = 1;
+      const startIdx = (auditLogCurrentPage - 1) * effectivePageSize;
+      const endIdx = Math.min(startIdx + effectivePageSize, totalFiltered);
+      const pageLogs = auditLogsList.slice(startIdx, endIdx);
+
+      const pInfo = document.getElementById("audit-page-info");
+      if (pInfo) pInfo.textContent = totalFiltered === 0 ? "0 records" : `${startIdx + 1}–${endIdx} of ${totalFiltered} (Page ${auditLogCurrentPage}/${totalPages})`;
+      const pBtns = document.getElementById("audit-page-buttons");
+      if (pBtns) pBtns.innerHTML = buildPaginationHTML(auditLogCurrentPage, totalPages, totalFiltered, "goToAuditPage");
+
+      if (!pageLogs.length) {
         box.innerHTML = `<p class="text-slate-400 italic">Audit logs තවම නොමැත.</p>`;
         return;
       }
-      box.innerHTML = auditLogsList.slice(0, 30).map(a => {
+      box.innerHTML = pageLogs.map(a => {
         const dt = a.createdAt ? new Date(a.createdAt).toLocaleString() : "";
         return `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
           <div class="flex items-center justify-between gap-2">
@@ -1394,9 +1492,24 @@
       }).join("");
     }
 
+    window.goToAuditPage = (pageNum) => {
+      auditLogCurrentPage = Math.max(1, Number(pageNum) || 1);
+      renderAuditLogs();
+    };
+
+    window.changeAuditPageSize = (val) => {
+      auditLogPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 10);
+      auditLogCurrentPage = 1;
+      renderAuditLogs();
+    };
+
     // --- STB COST & BILLABLE / PAID HELPERS ---
+    function isOutOfWarrantyFree(r) {
+      return r.warranty === "NO_WARRANTY" && !!r.oowGivenFree;
+    }
+
     function getRepairStbCost(r) {
-      if (r.warranty === "WARRANTY_VOID" && r.voidGivenFree) {
+      if ((r.warranty === "WARRANTY_VOID" && r.voidGivenFree) || isOutOfWarrantyFree(r)) {
         return 0;
       }
       return (r.parts || []).reduce((s, p) => s + ((Number(p.qty) || 0) * (Number(p.unitPrice) || 0)), 0);
@@ -1408,7 +1521,7 @@
 
     function getRepairBillableCost(r) {
       const isVoidFree = r.warranty === "WARRANTY_VOID" && !!r.voidGivenFree;
-      if (r.warranty === "WITH_WARRANTY" || isVoidFree) {
+      if (r.warranty === "WITH_WARRANTY" || isVoidFree || isOutOfWarrantyFree(r)) {
         return 0;
       }
       return getRepairPartsRawCost(r);
@@ -1698,30 +1811,55 @@
 
       try {
         const operations = [];
+        const keepInvIds = new Set();
+        const keepRepIds = new Set();
+
         data.inventory.forEach((item, idx) => {
           const { docId, ...cleanItem } = item;
-          const targetId = docId || `item_${cleanItem.id || idx + 1}`;
-          operations.push({ ref: doc(db, "inventory", String(targetId)), payload: cleanItem });
+          const targetId = String(docId || `item_${cleanItem.id || idx + 1}`);
+          keepInvIds.add(targetId);
+          operations.push({ type: "set", ref: doc(db, "inventory", targetId), payload: cleanItem });
         });
 
         data.repairs.forEach((rep, idx) => {
           const { docId, ...cleanRep } = rep;
-          const targetId = docId || `rep_${cleanRep.id || Date.now() + "_" + idx}`;
-          operations.push({ ref: doc(db, "repairs", String(targetId)), payload: cleanRep });
+          const targetId = String(docId || `rep_${cleanRep.id || Date.now() + "_" + idx}`);
+          keepRepIds.add(targetId);
+          operations.push({ type: "set", ref: doc(db, "repairs", targetId), payload: cleanRep });
         });
 
         if (Array.isArray(data.techStock)) {
           data.techStock.forEach((ts, idx) => {
             const { docId, ...cleanTs } = ts;
-            const targetId = docId || `ts_${Date.now()}_${idx}`;
-            operations.push({ ref: doc(db, "tech_stock", String(targetId)), payload: cleanTs });
+            const targetId = String(docId || `ts_${Date.now()}_${idx}`);
+            operations.push({ type: "set", ref: doc(db, "tech_stock", targetId), payload: cleanTs });
           });
+        }
+
+        const extraInv = inventoryList.filter(i => i.docId && !keepInvIds.has(String(i.docId)));
+        const extraRep = repairsList.filter(r => r.docId && !keepRepIds.has(String(r.docId)));
+        if (extraInv.length > 0 || extraRep.length > 0) {
+          const purgeExtras = confirm(
+            `Backup file එකේ නැති අමතර live records හමු විය (Inventory: ${extraInv.length}, Repairs: ${extraRep.length}).
+
+` +
+            `• 'OK' එබුවහොත්: Backup එකේ නැති අමතර records මකා දමා සම්පූර්ණ Clean Restore කරයි.
+` +
+            `• 'Cancel' එබුවහොත්: පවතින අමතර records තබාගෙන Backup records යාවත්කාලීන/එකතු කරයි.`
+          );
+          if (purgeExtras) {
+            extraInv.forEach(i => operations.push({ type: "delete", ref: doc(db, "inventory", String(i.docId)) }));
+            extraRep.forEach(r => operations.push({ type: "delete", ref: doc(db, "repairs", String(r.docId)) }));
+          }
         }
 
         const CHUNK_SIZE = 400;
         for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
           const batch = writeBatch(db);
-          operations.slice(i, i + CHUNK_SIZE).forEach(op => batch.set(op.ref, op.payload));
+          operations.slice(i, i + CHUNK_SIZE).forEach(op => {
+            if (op.type === "delete") batch.delete(op.ref);
+            else batch.set(op.ref, op.payload);
+          });
           await batch.commit();
         }
 
@@ -2191,6 +2329,29 @@
       } catch (err) { alert(err.message); }
     };
 
+
+    function buildPaginationHTML(currentPage, totalPages, totalFiltered, goFnName) {
+      if (totalFiltered <= 0 || totalPages <= 1) return "";
+      let btns = `<button type="button" onclick="${goFnName}(${currentPage - 1})" ${currentPage <= 1 ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">‹ Prev</button>`;
+      const windowRadius = 2;
+      const startP = Math.max(1, currentPage - windowRadius);
+      const endP = Math.min(totalPages, currentPage + windowRadius);
+      if (startP > 1) {
+        btns += `<button type="button" onclick="${goFnName}(1)" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">1</button>`;
+        if (startP > 2) btns += `<span class="px-1 text-slate-400">…</span>`;
+      }
+      for (let p = startP; p <= endP; p++) {
+        const active = p === currentPage;
+        btns += `<button type="button" onclick="${goFnName}(${p})" class="px-2.5 py-1 border rounded-lg font-semibold ${active ? "bg-blue-600 text-white border-blue-600" : "bg-white hover:bg-slate-100 text-slate-700"}">${p}</button>`;
+      }
+      if (endP < totalPages) {
+        if (endP < totalPages - 1) btns += `<span class="px-1 text-slate-400">…</span>`;
+        btns += `<button type="button" onclick="${goFnName}(${totalPages})" class="px-2 py-1 border rounded-lg bg-white hover:bg-slate-100 font-semibold">${totalPages}</button>`;
+      }
+      btns += `<button type="button" onclick="${goFnName}(${currentPage + 1})" ${currentPage >= totalPages ? "disabled" : ""} class="px-2.5 py-1 border rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">Next ›</button>`;
+      return btns;
+    }
+
     function renderTechStock() {
       const tbody = document.getElementById("tech-stock-tbody");
       if (!tbody) return;
@@ -2203,12 +2364,35 @@
         if (filterEmail !== "ALL") list = list.filter(t => String(t.techEmail || "").toLowerCase() === filterEmail);
       }
 
-      if (list.length === 0) {
+      const sortedList = [...list].sort((a, b) => String(a.pcbCode).localeCompare(String(b.pcbCode)));
+      const totalFiltered = sortedList.length;
+      const effectivePageSize = (techStockPageSize === "ALL" || !techStockPageSize) ? Math.max(totalFiltered, 1) : Number(techStockPageSize);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+      if (techStockCurrentPage > totalPages) techStockCurrentPage = totalPages;
+      if (techStockCurrentPage < 1) techStockCurrentPage = 1;
+
+      const startIdx = (techStockCurrentPage - 1) * effectivePageSize;
+      const endIdx = Math.min(startIdx + effectivePageSize, totalFiltered);
+      const pageItems = sortedList.slice(startIdx, endIdx);
+
+      const pageInfoEl = document.getElementById("tech-stock-page-info");
+      if (pageInfoEl) {
+        pageInfoEl.textContent = totalFiltered === 0
+          ? "Showing 0 of 0 records"
+          : `Showing ${startIdx + 1}–${endIdx} of ${totalFiltered} records (Page ${techStockCurrentPage} of ${totalPages})`;
+      }
+
+      const pageBtnsEl = document.getElementById("tech-stock-page-buttons");
+      if (pageBtnsEl) {
+        pageBtnsEl.innerHTML = buildPaginationHTML(techStockCurrentPage, totalPages, totalFiltered, "goToTechStockPage");
+      }
+
+      if (pageItems.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400 text-xs">දැනට නිකුත් කළ තොග කිසිවක් නොමැත.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = list.sort((a, b) => String(a.pcbCode).localeCompare(String(b.pcbCode))).map(t => {
+      tbody.innerHTML = pageItems.map(t => {
         const invMatch = inventoryList.find(i => i.docId === t.invDocId);
         const liveUnitPrice = invMatch !== undefined ? Number(invMatch.price) || 0 : Number(t.unitPrice) || 0;
         const enriched = { ...t, bomCode: t.bomCode || invMatch?.bomCode || "", category: t.category || invMatch?.category || "" };
@@ -2225,6 +2409,18 @@
         </tr>`;
       }).join("");
     }
+
+    window.goToTechStockPage = (pageNum) => {
+      techStockCurrentPage = Math.max(1, Number(pageNum) || 1);
+      renderTechStock();
+      document.getElementById("tech-stock-pagination-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    window.changeTechStockPageSize = (val) => {
+      techStockPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 20);
+      techStockCurrentPage = 1;
+      renderTechStock();
+    };
 
     function getFilteredIssueLogs() {
       let logs = Array.isArray(issueLogsList) ? [...issueLogsList] : [];
@@ -2389,6 +2585,9 @@
       }
 
       const isTech = currentRole === "technician";
+      if (isTech && currentUser?.email) {
+        logs = logs.filter(l => String(l.techEmail || "").toLowerCase() === currentUser.email.toLowerCase());
+      }
       const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({
         "&": "&amp;",
         "<": "&lt;",
@@ -2416,18 +2615,19 @@
       const rowsHtml = logs.length
         ? logs.map((l, idx) => {
             const isRet = l.type === "RETURN";
+            const techColHtml = isTech ? "" : `<td>${escHtml(l.techEmail || "-")}</td>`;
             return `<tr>
               <td class="num">${idx + 1}</td>
               <td class="mono">${escHtml(l.date || "-")}</td>
               <td><span class="badge ${isRet ? "badge-ret" : "badge-iss"}">${isRet ? "RETURN" : "ISSUE"}</span></td>
-              <td>${escHtml(l.techEmail || "-")}</td>
+              ${techColHtml}
               <td class="mono"><b>${escHtml(l.pcbCode || "-")}</b></td>
               <td class="mono">${escHtml(l.bomCode || "-")}</td>
               <td class="num ${isRet ? "neg" : "pos"}">${isRet ? `-${Number(l.qty) || 0}` : `+${Number(l.qty) || 0}`}</td>
               <td>${escHtml(l.note || "-")} <span class="muted">(${escHtml(l.by || "")})</span></td>
             </tr>`;
           }).join("")
-        : `<tr><td colspan="8" style="text-align:center;color:#64748b;padding:16px;">No Issue / Return records found.</td></tr>`;
+        : `<tr><td colspan="${isTech ? 7 : 8}" style="text-align:center;color:#64748b;padding:16px;">No Issue / Return records found.</td></tr>`;
 
       const reportHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -2485,7 +2685,7 @@
         <th class="num">#</th>
         <th>Date</th>
         <th>Type</th>
-        <th>Technician</th>
+        ${isTech ? "" : "<th>Technician</th>"}
         <th>PCB</th>
         <th>BOM Code</th>
         <th class="num">Qty</th>
@@ -2605,26 +2805,33 @@
     window.onWarrantyChange = () => {
       const warranty = document.getElementById("rep-warranty").value;
       const voidBox = document.getElementById("rep-void-reason-box");
+      const oowFreeBox = document.getElementById("rep-oow-free-box");
       const voidFreeChk = document.getElementById("rep-void-free");
+      const oowFreeChk = document.getElementById("rep-oow-free");
       const submitBtn = document.getElementById("btn-submit-repair");
       const isVoid = warranty === "WARRANTY_VOID";
+      const isOow = warranty === "NO_WARRANTY";
       const isVoidFree = isVoid && !!(voidFreeChk && voidFreeChk.checked);
+      const isOowFree = isOow && !!(oowFreeChk && oowFreeChk.checked);
 
       voidBox.classList.toggle("hidden", !isVoid);
+      if (oowFreeBox) oowFreeBox.classList.toggle("hidden", !isOow);
+
+      submitBtn.classList.remove("bg-red-600", "hover:bg-red-700", "bg-emerald-600", "hover:bg-emerald-700", "bg-teal-600", "hover:bg-teal-700");
       if (isVoid) {
         if (isVoidFree) {
-          submitBtn.classList.remove("bg-red-600", "hover:bg-red-700", "bg-emerald-600", "hover:bg-emerald-700");
           submitBtn.classList.add("bg-teal-600", "hover:bg-teal-700");
           submitBtn.textContent = "🎁 Save Void Repair (Given Free - Rs. 0)";
         } else {
-          submitBtn.classList.remove("bg-emerald-600", "hover:bg-emerald-700", "bg-teal-600", "hover:bg-teal-700");
           submitBtn.classList.add("bg-red-600", "hover:bg-red-700");
           submitBtn.textContent = draftParts.length > 0
             ? "🚫 Save Warranty Void (Paid Repair) & Deduct Stock"
             : "🚫 Log Warranty Void (BER - No Parts)";
         }
+      } else if (isOowFree) {
+        submitBtn.classList.add("bg-teal-600", "hover:bg-teal-700");
+        submitBtn.textContent = "🎁 Save OOW Repair (Given Free / FOC - Rs. 0)";
       } else {
-        submitBtn.classList.remove("bg-red-600", "hover:bg-red-700", "bg-teal-600", "hover:bg-teal-700");
         submitBtn.classList.add("bg-emerald-600", "hover:bg-emerald-700");
         submitBtn.textContent = "✅ Save Repair & Deduct Stock";
       }
@@ -2671,7 +2878,9 @@
               ? (isVoidFree
                   ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-900">🎁 VOID (FREE)</span>`
                   : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">🚫 VOID</span>`)
-              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">PAID</span>`;
+              : (r.oowGivenFree
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-900">🎁 OOW (FOC)</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">PAID</span>`);
 
           const partsText = (r.parts && r.parts.length)
             ? r.parts.map(p => `${p.pcbCode} ×${p.qty}`).join(", ")
@@ -2782,6 +2991,7 @@
       const warranty = document.getElementById("rep-warranty").value;
       const voidReason = warranty === "WARRANTY_VOID" ? document.getElementById("rep-void-reason").value : "";
       const voidGivenFree = warranty === "WARRANTY_VOID" ? !!document.getElementById("rep-void-free")?.checked : false;
+      const oowGivenFree = warranty === "NO_WARRANTY" ? !!document.getElementById("rep-oow-free")?.checked : false;
       const note = document.getElementById("rep-note").value.trim();
       const actorEmail = currentUser.email.toLowerCase();
 
@@ -2835,6 +3045,7 @@
           warranty,
           voidReason,
           voidGivenFree,
+          oowGivenFree,
           parts: savedParts,
           deductedFrom: currentRole === "technician" ? "TECH_STOCK" : "MAIN_STOCK",
           note,
@@ -2860,6 +3071,8 @@
         document.getElementById("rep-warranty").value = "WITH_WARRANTY";
         const vfInput = document.getElementById("rep-void-free");
         if (vfInput) vfInput.checked = false;
+        const oowFreeInput = document.getElementById("rep-oow-free");
+        if (oowFreeInput) oowFreeInput.checked = false;
         populatePartDropdown();
         document.getElementById("repeat-serial-warning").classList.add("hidden");
 
@@ -2872,6 +3085,8 @@
               ? `🚫 Warranty Void (Paid Repair) වාර්තාව සුරැකුණු අතර ${stockMsg}`
               : "🚫 STB Warranty Void (BER - No Parts) වාර්තාව සාර්ථකව සුරැකුණි!");
           }
+        } else if (oowGivenFree) {
+          alert(`🎁 Out of Warranty (Given Free / FOC - Rs. 0) වාර්තාව සුරැකුණු අතර ${stockMsg}`);
         } else {
           alert(`✅ Repair වාර්තාව සුරැකුණු අතර ${stockMsg}`);
         }
@@ -2901,12 +3116,13 @@
         const rDate = String(r.date || "");
         const isVoid = r.warranty === "WARRANTY_VOID";
         const isVoidFree = isVoid && !!r.voidGivenFree;
+        const isOowFree = isOutOfWarrantyFree(r);
 
         const matchQ = !q ||
           String(r.serialNumber || "").toLowerCase().includes(q) ||
           String(r.note || "").toLowerCase().includes(q) ||
           String(r.voidReason || "").toLowerCase().includes(q) ||
-          (isVoidFree && "free".includes(q)) ||
+          ((isVoidFree || isOowFree) && ("free".includes(q) || "foc".includes(q))) ||
           (r.parts || []).some(p => String(p.pcbCode || "").toLowerCase().includes(q) || String(p.bomCode || "").toLowerCase().includes(q));
 
         let matchPeriod = true;
@@ -2925,14 +3141,15 @@
         if (warrantyFilter === "WITH_WARRANTY") matchWarranty = r.warranty === "WITH_WARRANTY";
         else if (warrantyFilter === "NO_WARRANTY") matchWarranty = r.warranty === "NO_WARRANTY";
         else if (warrantyFilter === "WARRANTY_VOID") matchWarranty = isVoid;
+        else if (warrantyFilter === "OOW_FREE") matchWarranty = isOowFree;
         else if (warrantyFilter === "VOID_FREE") matchWarranty = isVoidFree;
         else if (warrantyFilter === "VOID_PAID") matchWarranty = isVoid && !isVoidFree;
 
         return matchQ && matchPeriod && matchTech && matchWarranty;
       });
 
-      let withW = 0, noW = 0, voidFreeCount = 0, voidOtherCount = 0;
-      let warrantyRepairCost = 0, outOfWarrantyCost = 0, voidRepairTotal = 0, voidFreeCost = 0, billableTotal = 0, totalPartsCost = 0;
+      let withW = 0, noW = 0, oowFreeCount = 0, voidFreeCount = 0, voidOtherCount = 0;
+      let warrantyRepairCost = 0, outOfWarrantyCost = 0, oowFreeCost = 0, voidRepairTotal = 0, voidFreeCost = 0, billableTotal = 0, totalPartsCost = 0;
       const partUsageMap = {};
       const techWorkloadMap = {};
 
@@ -2981,6 +3198,10 @@
             tw.voidOther++;
             tw.vRepairTotal += rawCost;
           }
+        } else if (isOutOfWarrantyFree(r)) {
+          oowFreeCount++;
+          oowFreeCost += rawCost;
+          tw.noW++;
         } else {
           noW++;
           outOfWarrantyCost += rawCost;
@@ -3003,10 +3224,12 @@
         <div class="bg-slate-50 p-2 rounded border"><b>Total:</b> ${currentFilteredRepairs.length}</div>
         <div class="bg-emerald-50 text-emerald-800 p-2 rounded border"><b>Warranty:</b> ${withW}</div>
         <div class="bg-amber-50 text-amber-800 p-2 rounded border"><b>Out of Warranty (Paid):</b> ${noW}</div>
+        <div class="bg-cyan-50 text-cyan-900 p-2 rounded border border-cyan-200"><b>OOW (FOC):</b> ${oowFreeCount}</div>
         <div class="bg-teal-50 text-teal-900 p-2 rounded border border-teal-200"><b>Void (Free):</b> ${voidFreeCount}</div>
         <div class="bg-red-50 text-red-800 p-2 rounded border border-red-200"><b>Void (Paid/BER):</b> ${voidOtherCount}</div>
         <div class="bg-emerald-50/90 text-emerald-900 p-2 rounded border border-emerald-300"><b>Warranty Cost:</b> Rs. ${warrantyRepairCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-amber-50/90 text-amber-950 p-2 rounded border border-amber-300"><b>Out of Warranty Cost:</b> Rs. ${outOfWarrantyCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+        <div class="bg-cyan-50/90 text-cyan-950 p-2 rounded border border-cyan-300"><b>OOW (FOC) Cost (Parts):</b> Rs. ${oowFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-rose-50/90 text-rose-950 p-2 rounded border border-rose-300"><b>Void Repair Total:</b> Rs. ${voidRepairTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-teal-50/90 text-teal-950 p-2 rounded border border-teal-300"><b>Void (Free) Cost (Parts):</b> Rs. ${voidFreeCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
         <div class="bg-amber-100/80 text-amber-950 p-2 rounded border border-amber-400"><b>Billable / Paid Total:</b> Rs. ${billableTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
@@ -3016,8 +3239,8 @@
 
       const sortedParts = Object.values(partUsageMap).sort((a, b) => b.qty - a.qty);
       renderReportCharts(
-        { withW, noW, voidFree: voidFreeCount, voidOther: voidOtherCount },
-        { warrantyRepairCost, outOfWarrantyCost, voidRepairTotal, voidFreeCost, billableTotal },
+        { withW, noW: noW + oowFreeCount, voidFree: voidFreeCount, voidOther: voidOtherCount },
+        { warrantyRepairCost, outOfWarrantyCost: outOfWarrantyCost + oowFreeCost, voidRepairTotal, voidFreeCost: voidFreeCost + oowFreeCost, billableTotal },
         sortedParts
       );
 
@@ -3097,6 +3320,7 @@
         const stbCost = getRepairStbCost(r);
         const rawPartsCost = getRepairPartsRawCost(r);
         const isVoidFree = r.warranty === "WARRANTY_VOID" && !!r.voidGivenFree;
+        const isOowFree = isOutOfWarrantyFree(r);
 
         let wBadge = "";
         if (r.warranty === "WITH_WARRANTY") {
@@ -3109,12 +3333,15 @@
             wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300">🚫 VOID</span>
                       <div class="text-[10px] text-red-600 font-semibold mt-0.5">${r.voidReason || 'Damage'}</div>`;
           }
+        } else if (isOowFree) {
+          wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">🎁 OOW (FOC)</span>
+                    <div class="text-[10px] text-cyan-800 font-semibold mt-0.5">Special Approval • Free</div>`;
         } else {
           wBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">PAID</span>`;
         }
 
-        const costCellHtml = isVoidFree
-          ? `<div class="font-bold text-teal-700 text-xs sm:text-sm">Rs. 0 (FREE)</div>
+        const costCellHtml = (isVoidFree || isOowFree)
+          ? `<div class="font-bold text-teal-700 text-xs sm:text-sm">Rs. 0 (${isOowFree ? 'FOC' : 'FREE'})</div>
              ${rawPartsCost > 0 ? `<div class="text-[10px] text-slate-600">Parts: Rs. ${rawPartsCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>` : ""}`
           : `<div class="font-semibold text-xs sm:text-sm">Rs. ${stbCost.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>`;
 
@@ -3336,10 +3563,70 @@
       toggleSeedLock();
       alert("✅ Database Reset සාර්ථකයි!");
     };
+    function getFilteredInventoryItems() {
+      const isTech = currentRole === "technician";
+      const q = (document.getElementById("stock-search")?.value || "").toLowerCase();
+      const cat = document.getElementById("stock-category")?.value || "ALL";
+      const type = document.getElementById("stock-type-filter")?.value || "ALL";
+      return inventoryList.filter(item => {
+        const matchQ = !q ||
+          String(item.pcbCode || "").toLowerCase().includes(q) ||
+          String(item.bomCode || "").toLowerCase().includes(q) ||
+          (!isTech && String(item.name || "").toLowerCase().includes(q));
+        const matchCat = cat === "ALL" || item.category === cat;
+        const matchType = type === "ALL" || (type === "PAID" && !item.isFree) || (type === "FREE" && item.isFree) || (type === "LOW" && Number(item.qty) <= Number(item.minStock));
+        return matchQ && matchCat && matchType;
+      });
+    }
+
     window.exportCSV = () => {
       if (currentRole === "technician") return;
-      const csv = ["ID,PCB,Name,Qty,Price,Type", ...inventoryList.map(i => `${i.id},"${i.pcbCode}","${i.name}",${i.qty},${i.price},${i.isFree ? 'FREE' : 'PAID'}`)].join("\n");
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "Freesat_Stock.csv"; a.click();
+      const filteredItems = getFilteredInventoryItems();
+      const hasActiveFilter = !!(
+        (document.getElementById("stock-search")?.value || "").trim() ||
+        (document.getElementById("stock-category")?.value || "ALL") !== "ALL" ||
+        (document.getElementById("stock-type-filter")?.value || "ALL") !== "ALL"
+      );
+      let rowsToExport = filteredItems;
+      if (hasActiveFilter && filteredItems.length !== inventoryList.length) {
+        const exportFiltered = confirm(
+          `දැනට Filter වී ඇති අයිතම ${filteredItems.length} ක් Export කරන්නද?
+
+` +
+          `• 'OK' එබුවහොත්: Filter වූ අයිතම ${filteredItems.length} පමණක් Export වේ.
+` +
+          `• 'Cancel' එබුවහොත්: සම්පූර්ණ Main Stock (${inventoryList.length} items) Export වේ.`
+        );
+        if (!exportFiltered) rowsToExport = inventoryList;
+      }
+
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = ["ID", "PCB Code", "BOM Code", "Component Name", "Category", "Qty", "Min Stock", "Unit Price (Rs.)", "Total Value (Rs.)", "Type"];
+      const csv = [
+        headers.map(esc).join(","),
+        ...rowsToExport.map(i => {
+          const qty = Number(i.qty) || 0;
+          const price = Number(i.price) || 0;
+          const total = Number((qty * price).toFixed(2));
+          return [
+            esc(i.id),
+            esc(i.pcbCode),
+            esc(i.bomCode || ""),
+            esc(i.name),
+            esc(i.category || ""),
+            qty,
+            Number(i.minStock) || 0,
+            price.toFixed(2),
+            total.toFixed(2),
+            esc(i.isFree ? "FREE" : "PAID")
+          ].join(",");
+        })
+      ].join("\n");
+      const stamp = formatLocalDateISO(new Date());
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `Freesat_Stock_${stamp}.csv`;
+      a.click();
     };
     window.exportRepairsCSV = () => {
       if (currentRole === "technician") return;
@@ -3349,10 +3636,11 @@
         const partsStr = (r.parts || []).map(p => `${p.pcbCode} x${p.qty}`).join("; ");
         const isVoid = r.warranty === "WARRANTY_VOID";
         const isVoidFree = isVoid && !!r.voidGivenFree;
-        const freeLabel = isVoidFree ? "FREE" : "";
+        const isOowFree = isOutOfWarrantyFree(r);
+        const freeLabel = isOowFree ? "OOW_FOC" : (isVoidFree ? "FREE" : "");
         const rawCost = getRepairPartsRawCost(r);
         const wRepairCost = r.warranty === "WITH_WARRANTY" ? rawCost : 0;
-        const oowRepairCost = (!isVoid && r.warranty !== "WITH_WARRANTY") ? rawCost : 0;
+        const oowRepairCost = (!isVoid && r.warranty !== "WITH_WARRANTY" && !isOowFree) ? rawCost : 0;
         const vPaidRepairTotal = (isVoid && !isVoidFree) ? rawCost : 0;
         const vFreeCost = isVoidFree ? rawCost : 0;
         const paidCost = getRepairBillableCost(r);
