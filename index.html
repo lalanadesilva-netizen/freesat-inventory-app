@@ -770,9 +770,15 @@
 
             <!-- Audit Trail Log -->
             <div class="pt-4 border-t space-y-2">
-              <div class="flex items-center justify-between">
-                <h3 class="text-xs font-bold uppercase text-slate-700">🕵️ System Audit Trail (Deletes, Edits & Recalculations)</h3>
-                <span id="audit-total-badge" class="text-[11px] text-slate-400">All logs</span>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-xs font-bold uppercase text-slate-700">🕵️ System Audit Trail (Deletes, Edits & Recalculations)</h3>
+                  <span id="audit-total-badge" class="text-[11px] text-slate-400">All logs</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="exportAuditLogsCSV()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold shadow-sm">⬇️ Export CSV</button>
+                  <button type="button" onclick="exportAuditLogsPDF()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-semibold shadow-sm">📄 Export PDF</button>
+                </div>
               </div>
               <div id="audit-logs-list" class="space-y-1.5 text-xs">
                 <p class="text-slate-400 italic">Loading audit logs...</p>
@@ -1501,6 +1507,122 @@
       auditLogPageSize = val === "ALL" ? "ALL" : (parseInt(val, 10) || 10);
       auditLogCurrentPage = 1;
       renderAuditLogs();
+    };
+
+    window.exportAuditLogsCSV = () => {
+      if (currentRole !== "admin") return;
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = ["DateTime", "Action", "Detail", "By", "Role"];
+      const rows = (auditLogsList || []).map(a => {
+        const dt = a.createdAt ? new Date(a.createdAt).toLocaleString() : "";
+        return [
+          esc(dt),
+          esc(a.action || ""),
+          esc(a.detail || ""),
+          esc(a.by || ""),
+          esc(a.role || "")
+        ].join(",");
+      });
+      const csv = [headers.map(esc).join(","), ...rows].join("\n");
+      const stamp = formatLocalDateISO(new Date());
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `Freesat_Audit_Logs_${stamp}.csv`;
+      a.click();
+    };
+
+    window.exportAuditLogsPDF = () => {
+      if (currentRole !== "admin") return;
+      const logs = auditLogsList || [];
+      const stamp = formatLocalDateISO(new Date());
+      const escHtml = (v) => String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      const rowsHtml = logs.length
+        ? logs.map((a, idx) => {
+            const dt = a.createdAt ? new Date(a.createdAt).toLocaleString() : "-";
+            return `<tr>
+              <td class="num">${idx + 1}</td>
+              <td class="mono">${escHtml(dt)}</td>
+              <td class="bold">${escHtml(a.action || "-")}</td>
+              <td class="detail">${escHtml(a.detail || "-")}</td>
+              <td class="by">${escHtml(a.by || "-")}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="5" class="empty">No audit logs found.</td></tr>`;
+
+      const pdfHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Freesat System Audit Trail - ${stamp}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #0f172a; margin: 0; font-size: 11px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
+    .title { font-size: 18px; font-weight: 700; margin: 0; }
+    .subtitle { font-size: 11px; color: #475569; margin-top: 3px; }
+    .meta { text-align: right; font-size: 10px; color: #475569; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #1e293b; color: #ffffff; font-size: 10px; text-transform: uppercase; padding: 7px 8px; border: 1px solid #1e293b; text-align: left; }
+    th.num, td.num { text-align: right; }
+    td { padding: 6px 8px; border: 1px solid #cbd5e1; vertical-align: top; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; white-space: nowrap; }
+    td.bold { font-weight: 700; color: #1e293b; white-space: nowrap; }
+    td.detail { word-break: break-word; max-width: 420px; }
+    td.by { font-size: 10px; color: #4338ca; font-weight: 600; white-space: nowrap; }
+    td.empty { text-align: center; color: #64748b; padding: 18px; font-style: italic; }
+    .print-bar { position: fixed; bottom: 14px; right: 14px; display: flex; gap: 8px; }
+    .print-btn { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .close-btn { background: #475569; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    @media print { .print-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">Freesat System Audit Trail</h1>
+      <div class="subtitle">Total Logs: ${logs.length} | Deletes, Edits, Restocks &amp; Recalculations</div>
+    </div>
+    <div class="meta">
+      <div><strong>Generated:</strong> ${escHtml(new Date().toLocaleString())}</div>
+      <div><strong>By:</strong> ${escHtml(currentUser?.email || "-")}</div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="num">#</th>
+        <th>Date / Time</th>
+        <th>Action</th>
+        <th>Detail</th>
+        <th>By</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="print-bar">
+    <button class="print-btn" onclick="window.print()">🖨️ Save as PDF / Print</button>
+    <button class="close-btn" onclick="window.close()">Close</button>
+  </div>
+  <script>window.onload = () => setTimeout(() => window.print(), 200);<\/script>
+</body>
+</html>`;
+
+      const win = window.open("", "_blank");
+      if (win && win.document) {
+        win.document.open();
+        win.document.write(pdfHtml);
+        win.document.close();
+      } else {
+        const blobUrl = URL.createObjectURL(new Blob([pdfHtml], { type: "text/html;charset=utf-8;" }));
+        window.open(blobUrl, "_blank");
+      }
     };
 
     // --- STB COST & BILLABLE / PAID HELPERS ---
